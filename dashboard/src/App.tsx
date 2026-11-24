@@ -6,6 +6,7 @@ import { CreatorView } from "./views/Creator";
 import { RunsList, RunView } from "./views/Run";
 import { ChildView } from "./views/Child";
 import { ReplayView } from "./views/Replay";
+import { ForgeTaskView, ForgeView } from "./views/Forge";
 
 type Theme = "system" | "light" | "dark";
 
@@ -30,7 +31,8 @@ function useTheme(): [Theme, () => void] {
 export function App() {
   const route = useRoute();
   const [theme, nextTheme] = useTheme();
-  const section = route.page === "child" || route.page === "replay" || route.page === "run" ? "runs" : route.page;
+  const section = route.page === "child" || route.page === "replay" || route.page === "run" ? "runs"
+    : route.page === "forgeTask" ? "forge" : route.page;
   const link = (page: string, label: string, to: string) => (
     <a href={to} aria-current={section === page ? "page" : undefined}>{label}</a>
   );
@@ -43,6 +45,7 @@ export function App() {
             {link("overview", "Results", href.overview())}
             {link("creator", "The Creator", href.creator())}
             {link("runs", "Runs", href.runs())}
+            {link("forge", "Forge", href.forge())}
           </nav>
           <span className="spacer" />
           <a className="small muted" href="https://github.com/shaktivijayas/prometheus">Source</a>
@@ -58,6 +61,8 @@ export function App() {
         {route.page === "run" && <RunView name={route.run} />}
         {route.page === "child" && <ChildView run={route.run} id={route.id} />}
         {route.page === "replay" && <ReplayView run={route.run} file={route.file} />}
+        {route.page === "forge" && <ForgeView />}
+        {route.page === "forgeTask" && <ForgeTaskView id={route.id} />}
       </main>
     </>
   );
