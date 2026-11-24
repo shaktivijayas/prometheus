@@ -25,7 +25,9 @@ def cmd_forge(args) -> None:
         _fail(f"{out} already exists; choose a new folder")
     try:
         llm = service.make_llm()
-        rec = service.run_task(args.text, store, llm, service.make_chooser(args.plan), out=out,
+        chooser = (service.creator_chooser(store.home, llm) if args.plan == "creator"
+                   else service.make_chooser(args.plan))
+        rec = service.run_task(args.text, store, llm, chooser, out=out,
                                on_event=lambda e: print(f"  [{e['round']}] {e['role']}: {e['kind']}", flush=True))
     except ForgeSetupError as exc:
         _fail(str(exc))
@@ -38,7 +40,7 @@ def cmd_forge(args) -> None:
 
 def cmd_rate(args) -> None:
     try:
-        rec = TaskStore(config.forge_home()).rate(args.id, 1 if args.rating == "up" else -1)
+        rec = service.rate_task(TaskStore(config.forge_home()), args.id, 1 if args.rating == "up" else -1)
     except KeyError:
         _fail(f"no task {args.id}")
     print(f"{rec.id} rated {args.rating}; score now {rec.score:.2f}")

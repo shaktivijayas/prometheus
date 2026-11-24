@@ -12,6 +12,8 @@ from . import config
 from .llm import LLM, OllamaClient
 from .plan import DEFAULT_PLAN, TeamPlan, random_plan
 from .scoring import score_attempt
+from .creator import Experience, ExperienceLog, ForgeCreator
+from .features import task_features
 from .store import TaskRecord, TaskStore
 from .team import run_team
 
@@ -35,19 +37,52 @@ def make_chooser(name: str, seed: int = 0) -> Callable[[str], tuple[TeamPlan, di
     rng = np.random.default_rng(seed)
     if name == "random":
         return lambda text: (random_plan(rng), {"reason": "random plan"})
-    # "creator" uses the default plan until the Forge Creator exists (Task 6)
     return lambda text: (DEFAULT_PLAN, {"reason": "default plan"})
+
+
+def creator_dir(home: Path) -> Path:
+    return Path(home) / "creator"
+
+
+def creator_chooser(home: Path, llm: LLM, explore: bool = True, seed: int | None = None):
+    """The trained Forge Creator picks the plan. Its info carries the task features so the outcome can teach it."""
+    creator = ForgeCreator.load(creator_dir(home))
+    rng = np.random.default_rng(seed)
+
+    def choose(text: str) -> tuple[TeamPlan, dict]:
+        f = task_features(text, llm)
+        plan, info = creator.choose(f, rng, explore=explore)
+        return plan, {**info, "features": f.tolist()}
+    return choose
+
+
+def relearn(home: Path) -> dict:
+    d = creator_dir(home)
+    creator = ForgeCreator.load(d)
+    stats = creator.learn(ExperienceLog(d).all())
+    creator.save(d)
+    return {**stats, "version": creator.version}
+
+
+def rate_task(store: TaskStore, task_id: str, rating: int, learn: bool = True) -> TaskRecord:
+    rec = store.rate(task_id, rating)
+    if learn and rec.score is not None and ExperienceLog(creator_dir(store.home)).set_score(task_id, rec.score):
+        relearn(store.home)
+    return rec
 
 
 def run_task(text: str, store: TaskStore, llm: LLM, chooser: Callable[[str], tuple[TeamPlan, dict]],
              out: Path | None = None, on_event: Callable[[dict], None] = lambda e: None,
-             rec: TaskRecord | None = None) -> TaskRecord:
+             rec: TaskRecord | None = None, learn: bool = True) -> TaskRecord:
     if out is not None and Path(out).exists():
         raise FileExistsError(f"{out} already exists; choose a new folder")
     rec = rec or store.new(text)
     python, node = toolchain(store.home)
     plan, info = chooser(text)
-    rec.plan, rec.prediction, rec.status = plan.to_dict(), info, "running"
+    features = info.get("features")
+    rec.plan, rec.status = plan.to_dict(), "running"
+    rec.prediction = {k: v for k, v in info.items() if k != "features"}
+    rec.creator_version = None if info.get("version") is None else f"v{int(info['version']):03d}"
     store.save(rec)
     try:
         res = run_team(text, plan, llm, store.project_dir(rec.id), python, node, on_event=on_event)
@@ -63,4 +98,7 @@ def run_task(text: str, store: TaskStore, llm: LLM, chooser: Callable[[str], tup
         shutil.copytree(store.project_dir(rec.id), out)
         rec.out_dir = str(out)
     store.save(rec, res.board)
+    if learn and features is not None:
+        ExperienceLog(creator_dir(store.home)).add(Experience(rec.id, features, rec.plan, rec.score))
+        relearn(store.home)
     return rec
