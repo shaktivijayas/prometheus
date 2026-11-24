@@ -1,0 +1,13 @@
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { copyFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+const dir = mkdtempSync(join(tmpdir(), "logic-"));
+const copy = join(dir, "logic.mjs");
+copyFileSync(join(process.argv[2], "logic.js"), copy);
+const m = await import(pathToFileURL(copy).href);
+const qs = [{ text: "a?", options: ["x", "y"], answer: "x" }, { text: "b?", options: ["x", "y"], answer: "Y" }];
+assert.deepEqual(m.grade(qs, ["X", "y"]), { score: 2, total: 2 });
+assert.deepEqual(m.grade(qs, ["y", "y"]), { score: 1, total: 2 });
+console.log("ok");

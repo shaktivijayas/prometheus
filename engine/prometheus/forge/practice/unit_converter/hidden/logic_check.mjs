@@ -1,0 +1,13 @@
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { copyFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+const dir = mkdtempSync(join(tmpdir(), "logic-"));
+const copy = join(dir, "logic.mjs");
+copyFileSync(join(process.argv[2], "logic.js"), copy);
+const m = await import(pathToFileURL(copy).href);
+assert.equal(m.convert(1, "km", "m"), 1000);
+assert.ok(Math.abs(m.convert(1, "mi", "km") - 1.609344) < 1e-9);
+assert.equal(m.convert(5, "m", "m"), 5);
+console.log("ok");

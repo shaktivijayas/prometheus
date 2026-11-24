@@ -1,0 +1,82 @@
+[
+ {
+  "name": "wordcount",
+  "kind": "script"
+ },
+ {
+  "name": "csv_summary",
+  "kind": "script"
+ },
+ {
+  "name": "rename_by_date",
+  "kind": "script"
+ },
+ {
+  "name": "json_merge",
+  "kind": "script"
+ },
+ {
+  "name": "todo_api",
+  "kind": "backend"
+ },
+ {
+  "name": "url_shortener",
+  "kind": "backend"
+ },
+ {
+  "name": "notes_search",
+  "kind": "backend"
+ },
+ {
+  "name": "temp_convert",
+  "kind": "backend"
+ },
+ {
+  "name": "spam_classifier",
+  "kind": "ai"
+ },
+ {
+  "name": "kmeans_helper",
+  "kind": "ai"
+ },
+ {
+  "name": "chatbot_wrapper",
+  "kind": "ai"
+ },
+ {
+  "name": "keyword_sentiment",
+  "kind": "ai"
+ },
+ {
+  "name": "counter_page",
+  "kind": "web"
+ },
+ {
+  "name": "todo_page",
+  "kind": "web"
+ },
+ {
+  "name": "calculator",
+  "kind": "web"
+ },
+ {
+  "name": "unit_converter",
+  "kind": "web"
+ },
+ {
+  "name": "pomodoro",
+  "kind": "app"
+ },
+ {
+  "name": "quiz",
+  "kind": "app"
+ },
+ {
+  "name": "expense_tracker",
+  "kind": "app"
+ },
+ {
+  "name": "markdown_preview",
+  "kind": "app"
+ }
+]

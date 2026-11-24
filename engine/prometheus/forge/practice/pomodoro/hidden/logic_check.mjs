@@ -1,0 +1,15 @@
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { copyFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+const dir = mkdtempSync(join(tmpdir(), "logic-"));
+const copy = join(dir, "logic.mjs");
+copyFileSync(join(process.argv[2], "logic.js"), copy);
+const m = await import(pathToFileURL(copy).href);
+assert.equal(m.format(1500), "25:00");
+assert.equal(m.format(65), "01:05");
+assert.deepEqual(m.tick({ remaining: 10, running: true }), { remaining: 9, running: true });
+assert.deepEqual(m.tick({ remaining: 10, running: false }), { remaining: 10, running: false });
+assert.deepEqual(m.tick({ remaining: 1, running: true }), { remaining: 0, running: false });
+console.log("ok");

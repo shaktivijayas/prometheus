@@ -1,0 +1,10 @@
+<!doctype html>
+<html><body>
+<div id="time">25:00</div><button id="start">Start</button>
+<script type="module">
+import { format, tick } from "./logic.js";
+let s = { remaining: 1500, running: false };
+document.getElementById("start").onclick = () => { s = { ...s, running: true }; };
+setInterval(() => { s = tick(s); document.getElementById("time").textContent = format(s.remaining); }, 1000);
+</script>
+</body></html>

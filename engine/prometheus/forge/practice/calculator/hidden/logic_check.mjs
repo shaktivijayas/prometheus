@@ -1,0 +1,17 @@
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { copyFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+const dir = mkdtempSync(join(tmpdir(), "logic-"));
+const copy = join(dir, "logic.mjs");
+copyFileSync(join(process.argv[2], "logic.js"), copy);
+const m = await import(pathToFileURL(copy).href);
+import { readFileSync } from "node:fs";
+assert.equal(m.evaluate("2+3*4"), 14);
+assert.equal(m.evaluate("10/4"), 2.5);
+assert.equal(m.evaluate("7-2-1"), 4);
+assert.equal(m.evaluate("1.5*2"), 3);
+const src = readFileSync(join(process.argv[2], "logic.js"), "utf8");
+assert.ok(!/\beval\s*\(/.test(src) && !/Function\s*\(/.test(src), "must not use eval or Function");
+console.log("ok");
