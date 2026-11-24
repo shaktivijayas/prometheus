@@ -93,12 +93,41 @@ def run_task(text: str, store: TaskStore, llm: LLM, chooser: Callable[[str], tup
     rec.parts = {"runs_ok": res.run_check.ok, "passed": res.tests.passed, "total": res.tests.total,
                  "open_issues": res.open_issues, "seconds": res.seconds}
     rec.score = score_attempt(**rec.parts)
-    rec.status = "done"
     if out is not None:
         shutil.copytree(store.project_dir(rec.id), out)
         rec.out_dir = str(out)
     store.save(rec, res.board)
-    if learn and features is not None:
+    if learn and features is not None:  # learn before marking done, so "done" means the Creator has learned
         ExperienceLog(creator_dir(store.home)).add(Experience(rec.id, features, rec.plan, rec.score))
         relearn(store.home)
+    rec.status = "done"
+    store.save(rec)
     return rec
+
+
+def demo_llm() -> LLM:
+    """A scripted stand-in team (PROMETHEUS_FORGE_FAKE=1) for trying the UI before the models are installed."""
+    import time
+
+    from .llm import FakeLLM
+
+    def script(system: str, messages: list[dict]) -> str:
+        time.sleep(0.4)
+        role = system.split()[3].rstrip(".,:")
+        kind = messages[-1]["content"].split("\n", 1)[0].removeprefix("KIND: ").strip()
+        if role == "planner":
+            return ("## Plan\n- write an add function\n- test it\n## Files\n- calc.py | backend | add two numbers\n"
+                    "- tests/test_calc.py | tester | tests\n")
+        if kind in ("critique",):
+            return "Looks fine to me."
+        if role in ("backend", "architect", "frontend") and kind in ("write", "fix"):
+            return "### FILE: calc.py\n```python\ndef add(a, b):\n    return a + b\n```\n"
+        if role == "tester":
+            return ("### FILE: tests/test_calc.py\n```python\nfrom calc import add\n\n\ndef test_add():\n"
+                    "    assert add(2, 3) == 5\n```\n")
+        if role == "reviewer":
+            return "NO ISSUES"
+        if role == "integrator":
+            return "### FILE: README.md\n```markdown\n# Demo\n\nA demo project made by the scripted team.\n```\n"
+        return "ok"
+    return FakeLLM(script)

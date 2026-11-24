@@ -80,6 +80,28 @@ def cmd_practice(args) -> None:
         print(f"  {arm:<8} {st['mean']:.3f} +/- {st['std']:.3f}  (n={st['n']})")
 
 
+def cmd_serve(args) -> None:
+    import os
+
+    from .server import make_server
+    dashboard = config.REPO_ROOT / "dashboard"
+    dist = dashboard / "dist"
+    if args.build or not (dist / "index.html").exists():
+        print("building the dashboard ...", flush=True)
+        subprocess.run("npm run build", cwd=dashboard, shell=True, check=True)
+    fake = os.environ.get("PROMETHEUS_FORGE_FAKE") == "1"
+    factory = service.demo_llm if fake else service.make_llm
+    health = (lambda: None) if fake else None
+    kw = {"health_check": health} if health else {}
+    srv = make_server(config.forge_home(), dist, dashboard / "public" / "data", factory, port=args.port, **kw)
+    print(f"PROMETHEUS lab with Forge: http://127.0.0.1:{srv.server_address[1]}/#/forge"
+          + ("  (demo team: PROMETHEUS_FORGE_FAKE=1)" if fake else ""), flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
 def add_commands(sub) -> None:
     f = sub.add_parser("forge", help="build a project from a task with a team of local models")
     f.add_argument("text")
@@ -96,6 +118,10 @@ def add_commands(sub) -> None:
     pr.add_argument("--seeds", default="0")
     pr.add_argument("--tasks", default=None, help="comma-separated task names (default: all 20)")
     pr.set_defaults(func=cmd_practice)
+    sv = sub.add_parser("serve", help="run the lab dashboard with Forge on 127.0.0.1")
+    sv.add_argument("--port", type=int, default=5190)
+    sv.add_argument("--build", action="store_true", help="rebuild the dashboard first")
+    sv.set_defaults(func=cmd_serve)
     s = sub.add_parser("forge-setup", help="check Ollama and models; optionally create the runtime venv")
     s.add_argument("--create-runtime", action="store_true")
     s.set_defaults(func=cmd_setup)
