@@ -139,6 +139,8 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument("--comparisons", nargs="*", default=[], help="comparison json files (globs allowed)")
     ex.add_argument("--creator", default=None, help="folder with progress.json / training_history.json")
     ex.set_defaults(func=cmd_export_dashboard)
+    from .forge.commands import add_commands
+    add_commands(sub)
     return parser
 
 
