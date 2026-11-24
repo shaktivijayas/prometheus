@@ -52,6 +52,22 @@ This is the stage after the core. The core showed that a Creator trained with RL
 
 The owner chose A, with C later.
 
+## Project types (my call; the owner wants a broad mix)
+
+The owner wants AI-related projects, websites and apps, with no fixed stack. Defaults are chosen for what small local models write reliably and what can be tested automatically:
+
+| Kind | Default stack | How it's checked |
+|---|---|---|
+| Websites, web UIs | plain HTML/CSS/JS. React + Vite only when the task asks for it | page loads; JS logic tests; headless browser check if a free one is available |
+| Backends, APIs | Python + FastAPI (MIT) | API tests with pytest |
+| AI projects | Python: scikit-learn / numpy (BSD) for classic ML; local LLM features by calling the same Ollama server (chatbots, summarisers, RAG over local files) | pytest on functions; a smoke run |
+| Scripts, tools, CLIs | Python | pytest |
+| Apps | web apps (above) that run in the browser; desktop via the same web stack | as websites |
+
+Native mobile apps are out of scope for this stage, because they can't be built or tested on this laptop for free with small models. The task text can always name a different stack, and the planner follows it.
+
+The practice suite mixes all five kinds in about equal parts, so the evidence covers what the owner actually builds.
+
 ## How it works
 
 ```
