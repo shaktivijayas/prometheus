@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import urllib.error
 import urllib.request
 from typing import Callable, Protocol
@@ -91,5 +92,9 @@ class FakeLLM:
         return self.script(system, messages)
 
     def embed(self, text: str, model: str) -> np.ndarray:
-        seed = int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:8], "little")
-        return np.random.default_rng(seed).standard_normal(self.dim).astype(np.float32)
+        """Bag of hashed words: like a real embedding, texts that share words land close together."""
+        vec = np.zeros(self.dim, dtype=np.float32)
+        for word in re.findall(r"[a-z0-9]+", text.lower()) or [""]:
+            seed = int.from_bytes(hashlib.sha256(word.encode("utf-8")).digest()[:8], "little")
+            vec += np.random.default_rng(seed).standard_normal(self.dim).astype(np.float32)
+        return vec
