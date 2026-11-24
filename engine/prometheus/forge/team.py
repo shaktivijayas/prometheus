@@ -1,0 +1,173 @@
+"""A team run: plan -> (debate) -> write -> test -> (review -> fix -> test) x rounds -> integrate -> final review."""
+from __future__ import annotations
+
+import time
+from collections import defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+from . import config
+from .board import Board, Issue
+from .fileblocks import parse_files, write_files
+from .llm import LLM
+from .plan import OPTIONAL, TEMPS, TeamPlan
+from .roles import parse_assignments, parse_issues, system_prompt
+from .sandbox import RunCheck, TestReport, check_runs, run_pytest
+
+CONTEXT_CHARS = 12000
+
+
+@dataclass
+class TeamResult:
+    board: Board
+    run_check: RunCheck
+    tests: TestReport
+    open_issues: int
+    seconds: float
+    calls: int
+
+
+def _is_test(path: str) -> bool:
+    return path.replace("\\", "/").startswith("tests/") or Path(path).name.startswith("test_")
+
+
+class _Team:
+    def __init__(self, task, plan, llm, project, python, node, on_event, model_tags):
+        self.task, self.plan, self.llm = task, plan.validated(), llm
+        self.project, self.python, self.node = Path(project), python, node
+        self.on_event = on_event
+        self.tags = model_tags or config.models()
+        self.board = Board(task=task)
+        self.calls = 0
+
+    # ----- plumbing -------------------------------------------------------
+    def ask(self, role: str, kind: str, body: str, max_tokens: int = 3000) -> str:
+        self.calls += 1
+        msg = f"KIND: {kind}\nTEAM: {', '.join(self.plan.roles)}\n\n{body}"
+        return self.llm.complete(system_prompt(role), [{"role": "user", "content": msg}],
+                                 model=self.tags[self.plan.model[role]],
+                                 temperature=TEMPS[self.plan.temp[role]], max_tokens=max_tokens)
+
+    def log(self, round_, role, kind, content, **extra) -> None:
+        self.on_event(self.board.add_log(round_, role, kind, content, **extra))
+
+    def write(self, role: str, reply: str) -> list[str]:
+        files = parse_files(reply)
+        written = write_files(self.project, files)
+        for rel in written:
+            self.board.files[rel] = (self.project / rel).read_text(encoding="utf-8")
+            self.board.owners[rel] = role
+        return written
+
+    def owner_of(self, path: str) -> str:
+        if not path:
+            return ""
+        if _is_test(path):
+            return "tester"
+        role = self.board.owners.get(path) or self.board.assignments.get(path)
+        return role if role in self.plan.roles else "integrator"
+
+    def code_owners(self) -> list[str]:
+        owners = {r for p, r in self.board.owners.items() if not _is_test(p) and r in self.plan.roles}
+        return sorted(owners) or ["integrator"]
+
+    def run_tests(self, round_) -> TestReport:
+        rep = run_pytest(self.project, self.python)
+        self.board.tests = rep
+        self.log(round_, "harness", "tests", rep.output[-4000:], passed=rep.passed, total=rep.total)
+        return rep
+
+    # ----- steps ----------------------------------------------------------
+    def make_plan(self) -> None:
+        reply = self.ask("planner", "plan", f"Task:\n{self.task}\n\nWrite the plan and file list.")
+        self.board.plan_text = reply
+        self.board.assignments = parse_assignments(reply)
+        self.log(0, "planner", "plan", reply)
+        if self.plan.debate:
+            critiques = []
+            for role in (r for r in self.plan.roles if r in OPTIONAL):
+                c = self.ask(role, "critique", f"{self.board.context(CONTEXT_CHARS)}\n\nCritique this plan from your "
+                                               "role's point of view in at most 6 lines. Say what to change.", 600)
+                critiques.append(f"{role}: {c}")
+                self.log(0, role, "debate", c)
+            revised = self.ask("planner", "revise", f"{self.board.context(CONTEXT_CHARS)}\n\nCritiques:\n"
+                               + "\n".join(critiques) + "\n\nRewrite the plan and file list, taking the useful "
+                               "critiques into account. Same two sections.")
+            self.board.plan_text = revised
+            self.board.assignments = parse_assignments(revised) or self.board.assignments
+            self.log(0, "planner", "debate", revised)
+
+    def write_code(self) -> None:
+        jobs: dict[str, list[str]] = defaultdict(list)
+        for path, role in self.board.assignments.items():
+            if _is_test(path):
+                continue
+            jobs[role if role in self.plan.roles and role != "tester" else "integrator"].append(path)
+        if not jobs:
+            jobs["integrator"] = []
+        for role, paths in jobs.items():
+            want = ("Write these files: " + ", ".join(paths)) if paths else "Write all the files the project needs."
+            reply = self.ask(role, "write", f"{self.board.context(CONTEXT_CHARS)}\n\n{want}")
+            written = self.write(role, reply)
+            self.log(0, role, "write", reply, files=written)
+        reply = self.ask("tester", "tests", f"{self.board.context(CONTEXT_CHARS)}\n\nWrite the tests.")
+        self.log(0, "tester", "write", reply, files=self.write("tester", reply))
+
+    def review(self, round_) -> list[tuple[str, str]]:
+        rep = self.board.tests
+        if "reviewer" in self.plan.roles:
+            reply = self.ask("reviewer", "review", f"{self.board.context(CONTEXT_CHARS)}\n\nTEST RESULTS: "
+                             f"{rep.passed}/{rep.total} passed\n{rep.output[-3000:]}\n\nReview the project.", 1200)
+            issues = parse_issues(reply)
+            self.log(round_, "reviewer", "review", reply, issues=len(issues))
+        else:
+            bad = rep.total == 0 or rep.passed < rep.total
+            issues = [("", "the tests fail or did not run:\n" + rep.output[-2500:])] if bad else []
+            self.log(round_, "harness", "review", f"{len(issues)} issue(s) from the test results", issues=len(issues))
+        self.board.issues = [Issue(i + 1, "reviewer" if "reviewer" in self.plan.roles else "harness", f, t)
+                             for i, (f, t) in enumerate(issues)]
+        return issues
+
+    def fix(self, round_, issues) -> None:
+        by_owner: dict[str, list[str]] = defaultdict(list)
+        for f, text in issues:
+            for owner in ([self.owner_of(f)] if f else self.code_owners()):
+                by_owner[owner].append(f"- {f or '(project)'}: {text}")
+        for role, lines in by_owner.items():
+            reply = self.ask(role, "fix", f"{self.board.context(CONTEXT_CHARS)}\n\nISSUES TO FIX:\n" + "\n".join(lines)
+                             + "\n\nReturn the complete corrected files.")
+            self.log(round_, role, "fix", reply, files=self.write(role, reply))
+
+    def finish(self) -> tuple[RunCheck, TestReport]:
+        reply = self.ask("integrator", "final", f"{self.board.context(CONTEXT_CHARS)}\n\nMake it one working project: "
+                         "fix mismatched names or imports, add anything missing, and write README.md.")
+        written = self.write("integrator", reply)
+        rc = check_runs(self.project, self.python, self.node)
+        rep = run_pytest(self.project, self.python)
+        self.board.tests = rep
+        self.log("final", "integrator", "final", reply, files=written, runs=rc.ok, run_detail=rc.detail[-2000:],
+                 passed=rep.passed, total=rep.total)
+        return rc, rep
+
+
+def run_team(task: str, plan: TeamPlan, llm: LLM, project: Path, python: Path, node: str | None,
+             on_event: Callable[[dict], None] = lambda e: None, model_tags: dict[str, str] | None = None) -> TeamResult:
+    t0 = time.perf_counter()
+    Path(project).mkdir(parents=True, exist_ok=True)
+    team = _Team(task, plan, llm, project, python, node, on_event, model_tags)
+    team.make_plan()
+    team.write_code()
+    team.run_tests(0)
+    for r in range(1, team.plan.rounds + 1):
+        issues = team.review(r)
+        if not issues:
+            break
+        team.fix(r, issues)
+        team.run_tests(r)
+    rc, rep = team.finish()
+    if "reviewer" in team.plan.roles:
+        open_issues = len(team.review("final"))
+    else:
+        open_issues = rep.failed + rep.errors
+    return TeamResult(team.board, rc, rep, open_issues, round(time.perf_counter() - t0, 3), team.calls)
