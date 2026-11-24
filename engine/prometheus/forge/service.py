@@ -131,3 +131,18 @@ def demo_llm() -> LLM:
             return "### FILE: README.md\n```markdown\n# Demo\n\nA demo project made by the scripted team.\n```\n"
         return "ok"
     return FakeLLM(script)
+
+
+def creator_info(home: Path, store: TaskStore | None = None) -> dict:
+    """The Creator's learning record: its version, how much it has seen, predicted vs actual per task (no task text)."""
+    store = store or TaskStore(home)
+    d = creator_dir(home)
+    history = [{"task": r.id, "predicted": (r.prediction or {}).get("pred_mean"), "actual": r.score,
+                "rating": r.rating, "version": r.creator_version, "plan": r.plan}
+               for r in store.all() if r.status == "done"]
+    return {"version": ForgeCreator.load(d).version, "n_experiences": len(ExperienceLog(d).all()), "history": history}
+
+
+def task_detail(store: TaskStore, task_id: str, events: list[dict] | None = None) -> dict:
+    from dataclasses import asdict
+    return {"record": asdict(store.get(task_id)), "board": store.board(task_id), "events": events or []}

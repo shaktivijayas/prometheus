@@ -41,7 +41,28 @@ def _export_run(run_dir: Path, out_dir: Path) -> dict:
             "children": len(entities), "verification": run.get("verification", {}), "summary": run.get("summary", {})}
 
 
-def export_dashboard(out_dir: Path, runs: list[Path], comparisons: list[Path], creator_dir: Path | None) -> dict:
+def _export_forge(out_dir: Path, home: Path, include_tasks: bool) -> dict:
+    """Forge evidence for the dashboard. Personal task text and code are exported only when asked for."""
+    from dataclasses import asdict
+
+    from .forge import service
+    from .forge.store import TaskStore
+    store = TaskStore(home)
+    info = service.creator_info(home, store)
+    _write(out_dir / "forge" / "creator.json", info)
+    practice = Path(home) / "practice" / "latest.json"
+    if practice.exists():
+        _write(out_dir / "forge" / "practice.json", _read(practice))
+    if include_tasks:
+        records = store.all()
+        _write(out_dir / "forge" / "tasks.json", [asdict(r) for r in reversed(records)])
+        for r in records:
+            _write(out_dir / "forge" / "tasks" / f"{r.id}.json", service.task_detail(store, r.id))
+    return {"creator": True, "practice": practice.exists(), "tasks": include_tasks}
+
+
+def export_dashboard(out_dir: Path, runs: list[Path], comparisons: list[Path], creator_dir: Path | None,
+                     forge_home: Path | None = None, include_tasks: bool = False) -> dict:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     index = {"generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -59,5 +80,7 @@ def export_dashboard(out_dir: Path, runs: list[Path], comparisons: list[Path], c
             if src.exists():
                 _write(out_dir / "creator" / fname, _read(src))
                 index["creator"][key] = True
+    if forge_home is not None:
+        index["forge"] = _export_forge(out_dir, Path(forge_home), include_tasks)
     _write(out_dir / "index.json", index)
     return index

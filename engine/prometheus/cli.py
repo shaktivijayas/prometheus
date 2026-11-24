@@ -138,6 +138,8 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument("--runs", nargs="*", default=[], help="run directories (globs allowed)")
     ex.add_argument("--comparisons", nargs="*", default=[], help="comparison json files (globs allowed)")
     ex.add_argument("--creator", default=None, help="folder with progress.json / training_history.json")
+    ex.add_argument("--forge", default=None, help="Forge home: export practice results and the Creator's learning")
+    ex.add_argument("--include-tasks", action="store_true", help="also export Forge task text and code (personal!)")
     ex.set_defaults(func=cmd_export_dashboard)
     from .forge.commands import add_commands
     add_commands(sub)
@@ -160,7 +162,8 @@ def cmd_export_dashboard(args) -> None:
     from .export import export_dashboard
     runs = [p for p in _expand(args.runs) if (p / "run.json").exists()]
     index = export_dashboard(Path(args.out), runs, _expand(args.comparisons),
-                             Path(args.creator) if args.creator else None)
+                             Path(args.creator) if args.creator else None,
+                             forge_home=Path(args.forge) if args.forge else None, include_tasks=args.include_tasks)
     print(f"exported {len(index['runs'])} runs, {len(index['comparisons'])} comparisons, "
           f"creator data: {index['creator']} -> {args.out}")
 

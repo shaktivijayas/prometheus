@@ -47,3 +47,40 @@ def test_export_creator_data(tmp_path):
     index = export_dashboard(tmp_path / "data", [], [], creator)
     assert index["creator"] == {"progress": True, "history": True}
     assert (tmp_path / "data" / "creator" / "progress.json").exists()
+
+
+def _forge_home(tmp_path):
+    import sys
+    from pathlib import Path
+
+    from prometheus.forge import service
+    from prometheus.forge.store import TaskStore
+    from tests.forge.test_team import make_llm
+    home = tmp_path / "forge_home"
+    store = TaskStore(home)
+    service.run_task("add two numbers", store, make_llm(), service.make_chooser("default"), learn=False)
+    (home / "practice").mkdir()
+    (home / "practice" / "latest.json").write_text(json.dumps({"arms": {"default": {"mean": 0.5, "std": 0.1, "n": 2}}}))
+    return home
+
+
+def test_export_forge_excludes_tasks_by_default(tmp_path, monkeypatch):
+    import sys
+    from pathlib import Path
+
+    from prometheus.forge import service
+    monkeypatch.setattr(service, "toolchain", lambda home=None: (Path(sys.executable), None))
+    home = _forge_home(tmp_path)
+    out = tmp_path / "data"
+    index = export_dashboard(out, [], [], None, forge_home=home)
+    assert index["forge"] == {"creator": True, "practice": True, "tasks": False}
+    assert strict(out / "forge" / "practice.json")["arms"]["default"]["mean"] == 0.5
+    creator = strict(out / "forge" / "creator.json")
+    assert creator["history"][0]["task"] == "T0001"
+    assert "text" not in json.dumps(creator)  # no task text leaks into the public export
+    assert not (out / "forge" / "tasks.json").exists() and not (out / "forge" / "tasks").exists()
+
+    index = export_dashboard(tmp_path / "data2", [], [], None, forge_home=home, include_tasks=True)
+    assert index["forge"]["tasks"] is True
+    assert strict(tmp_path / "data2" / "forge" / "tasks.json")[0]["id"] == "T0001"
+    assert strict(tmp_path / "data2" / "forge" / "tasks" / "T0001.json")["board"]["files"]["calc.py"]

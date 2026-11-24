@@ -15,7 +15,6 @@ from typing import Callable
 
 from ..jsonutil import jsonable
 from . import config, service
-from .creator import ExperienceLog, ForgeCreator
 from .fileblocks import UnsafePath, safe_path
 from .llm import LLM, ForgeSetupError
 from .store import TaskStore
@@ -128,18 +127,11 @@ class _Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/forge/tasks/"):
             tid = path.rsplit("/", 1)[1]
             try:
-                rec = s.store.get(tid)
+                return self._json(200, service.task_detail(s.store, tid, s.events.get(tid, [])))
             except KeyError:
                 return self._error(404, f"no task {tid}")
-            return self._json(200, {"record": asdict(rec), "board": s.store.board(tid), "events": s.events.get(tid, [])})
         if path == "/api/forge/creator":
-            d = service.creator_dir(s.home)
-            creator = ForgeCreator.load(d)
-            history = [{"task": r.id, "predicted": (r.prediction or {}).get("pred_mean"), "actual": r.score,
-                        "rating": r.rating, "version": r.creator_version}
-                       for r in s.store.all() if r.status == "done"]
-            return self._json(200, {"version": creator.version, "n_experiences": len(ExperienceLog(d).all()),
-                                    "history": history})
+            return self._json(200, service.creator_info(s.home, s.store))
         if path == "/api/forge/practice":
             p = s.home / "practice" / "latest.json"
             return self._send(200, p.read_bytes()) if p.exists() else self._error(404, "no practice results yet")
