@@ -1,0 +1,96 @@
+import json
+import shutil
+import sys
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from prometheus.forge import service
+from prometheus.forge.practice_run import hidden_score, load_suite, run_practice
+from tests.forge.test_team import make_llm
+
+PY = Path(sys.executable)
+NODE = shutil.which("node")
+REFERENCE = Path(__file__).parent / "reference"
+
+INTERFACES = {
+    "wordcount": ["wordcount.py", "count_words", "top_words"],
+    "csv_summary": ["csv_summary.py", "summarize"],
+    "rename_by_date": ["renamer.py", "new_name"],
+    "json_merge": ["merge.py", "deep_merge"],
+    "todo_api": ["app.py", "/todos"],
+    "url_shortener": ["app.py", "/shorten"],
+    "notes_search": ["app.py", "/notes"],
+    "temp_convert": ["app.py", "/convert"],
+    "spam_classifier": ["spam.py", "train", "predict"],
+    "kmeans_helper": ["clusters.py", "cluster"],
+    "chatbot_wrapper": ["bot.py", "reply", "client.complete"],
+    "keyword_sentiment": ["sentiment.py", "score"],
+    "counter_page": ["index.html", "logic.js", "#count", "#inc", "#dec", "step"],
+    "todo_page": ["index.html", "logic.js", "#new", "#add", "#list", "addItem", "removeItem"],
+    "calculator": ["index.html", "logic.js", "#display", "evaluate"],
+    "unit_converter": ["index.html", "logic.js", "#value", "#from", "#to", "#result", "convert"],
+    "pomodoro": ["index.html", "logic.js", "#time", "#start", "tick", "format"],
+    "quiz": ["index.html", "logic.js", "#question", "grade"],
+    "expense_tracker": ["index.html", "logic.js", "#amount", "#category", "total", "byCategory"],
+    "markdown_preview": ["index.html", "logic.js", "render"],
+}
+
+
+def test_suite_has_20_tasks_4_per_kind():
+    suite = load_suite()
+    assert [t.name for t in suite] == list(INTERFACES)
+    assert Counter(t.kind for t in suite) == {"script": 4, "backend": 4, "ai": 4, "web": 4, "app": 4}
+    for t in suite:
+        assert t.hidden_dir.is_dir() and list(t.hidden_dir.glob("test_*.py"))
+
+
+def test_every_task_states_its_interface():
+    for t in load_suite():
+        for needle in INTERFACES[t.name]:
+            assert needle in t.text, (t.name, needle)
+
+
+@pytest.mark.parametrize("name", ["wordcount", "temp_convert", "chatbot_wrapper", "counter_page", "pomodoro"])
+def test_hidden_tests_pass_on_reference_solution(name, tmp_path):
+    if name == "temp_convert":
+        pytest.importorskip("fastapi")
+        pytest.importorskip("httpx")
+    if name in ("counter_page", "pomodoro") and NODE is None:
+        pytest.skip("node not installed")
+    task = next(t for t in load_suite() if t.name == name)
+    project = tmp_path / "project"
+    shutil.copytree(REFERENCE / name, project)
+    res = hidden_score(project, task, PY, NODE)
+    assert res["total"] > 0 and res["rate"] == 1.0, res
+
+
+def test_hidden_tests_fail_on_empty_project(tmp_path):
+    task = next(t for t in load_suite() if t.name == "wordcount")
+    (tmp_path / "p").mkdir()
+    res = hidden_score(tmp_path / "p", task, PY, NODE)
+    assert res["rate"] == 0.0 and not res["runs_ok"]
+
+
+def test_hidden_tests_not_copied_into_project(tmp_path):
+    task = next(t for t in load_suite() if t.name == "wordcount")
+    project = tmp_path / "project"
+    shutil.copytree(REFERENCE / "wordcount", project)
+    before = sorted(p.name for p in project.rglob("*"))
+    hidden_score(project, task, PY, NODE)
+    after = sorted(p.name for p in project.rglob("*") if "__pycache__" not in p.parts)
+    assert after == before
+
+
+def test_run_practice_with_fake_llm_writes_results(tmp_path, monkeypatch):
+    monkeypatch.setattr(service, "toolchain", lambda home=None: (PY, NODE))
+    out = run_practice(["default", "random"], [0], make_llm(), tmp_path, tasks=["wordcount", "json_merge"])
+    saved = json.loads((tmp_path / "practice" / "latest.json").read_text())
+    assert saved == out
+    for arm in ("default", "random"):
+        a = out["arms"][arm]
+        assert a["n"] == 2 and np.isfinite(a["mean"]) and np.isfinite(a["std"])
+    assert set(out["tasks"]) == {"wordcount", "json_merge"}
+    assert not (tmp_path / "creator" / "experience.json").exists()  # practice never teaches the Creator

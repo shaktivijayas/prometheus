@@ -65,6 +65,21 @@ def cmd_setup(args) -> None:
     print("all set: " + ", ".join(m.values()))
 
 
+def cmd_practice(args) -> None:
+    from .practice_run import run_practice
+    try:
+        llm = service.make_llm()
+    except ForgeSetupError as exc:
+        _fail(str(exc))
+    out = run_practice(args.arms.split(","), [int(x) for x in args.seeds.split(",")], llm, config.forge_home(),
+                       tasks=args.tasks.split(",") if args.tasks else None,
+                       progress=lambda arm, seed, name, r: print(f"  {arm} s{seed} {name}: hidden tests "
+                                                                 f"{r['passed']}/{r['total']}", flush=True))
+    print("\nhidden-test pass rate (mean +/- std over tasks and seeds)")
+    for arm, st in out["arms"].items():
+        print(f"  {arm:<8} {st['mean']:.3f} +/- {st['std']:.3f}  (n={st['n']})")
+
+
 def add_commands(sub) -> None:
     f = sub.add_parser("forge", help="build a project from a task with a team of local models")
     f.add_argument("text")
@@ -76,6 +91,11 @@ def add_commands(sub) -> None:
     r.add_argument("rating", choices=["up", "down"])
     r.set_defaults(func=cmd_rate)
     sub.add_parser("forge-list", help="list Forge tasks").set_defaults(func=cmd_list)
+    pr = sub.add_parser("forge-practice", help="measure plans on the practice suite's hidden tests")
+    pr.add_argument("--arms", default="creator,default,random")
+    pr.add_argument("--seeds", default="0")
+    pr.add_argument("--tasks", default=None, help="comma-separated task names (default: all 20)")
+    pr.set_defaults(func=cmd_practice)
     s = sub.add_parser("forge-setup", help="check Ollama and models; optionally create the runtime venv")
     s.add_argument("--create-runtime", action="store_true")
     s.set_defaults(func=cmd_setup)
