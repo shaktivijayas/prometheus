@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 
+from . import webhelper
+
 MAX_OUTPUT = 20_000
 SKIP_DIRS = {"__pycache__", ".pytest_cache", "node_modules", ".venv", "venv", ".git"}
 
@@ -93,6 +95,7 @@ def run(args: list[str], cwd: Path, timeout: float, env: dict[str, str] | None =
 
 def run_pytest(project: Path, python: Path, timeout: float = 300, tests: Path | None = None) -> TestReport:
     project = Path(project)
+    webhelper.install(project)
     with tempfile.TemporaryDirectory() as tmp:
         xml = Path(tmp) / "r.xml"
         args = [str(python), "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={xml}",

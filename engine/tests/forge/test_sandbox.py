@@ -94,3 +94,31 @@ def test_check_runs_bad_html_or_empty_project(tmp_path):
 def test_check_runs_bad_js_fails_when_node_present(tmp_path):
     proj = _project(tmp_path, {"index.html": "<html></html>", "logic.js": "export function f( {\n"})
     assert not check_runs(proj, PY, node=shutil.which("node")).ok
+
+
+WEB_TEST = '''from forge_web import js, page_ids
+
+def test_page():
+    assert {"time", "start"} <= page_ids()
+
+def test_logic():
+    assert js("format(1500)") == "25:00"
+    assert js("tick({remaining: 3, running: true})") == {"remaining": 2, "running": True}
+'''
+LOGIC = '''export function format(s) { return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); }
+export function tick(st) { return st.running ? {...st, remaining: st.remaining - 1} : st; }
+'''
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_web_projects_get_the_forge_web_helper(tmp_path):
+    proj = _project(tmp_path, {"index.html": '<p id="time"></p><button id="start">Go</button>', "logic.js": LOGIC,
+                               "tests/test_web.py": WEB_TEST})
+    rep = run_pytest(proj, Path(sys.executable))
+    assert rep.passed == rep.total == 2, rep.output
+
+
+def test_python_projects_do_not_get_the_helper(tmp_path):
+    proj = _project(tmp_path, {"tests/test_a.py": "def test_1(): pass\n"})
+    run_pytest(proj, Path(sys.executable))
+    assert not (proj / "forge_web.py").exists()
