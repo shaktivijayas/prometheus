@@ -162,3 +162,20 @@ def test_a_test_file_that_cannot_load_goes_back_to_the_tester(tmp_path):
     res = run_team("add two numbers", no_reviewer, llm, tmp_path, PY, node=None)
     fixes = [e["role"] for e in res.board.log if e["kind"] == "fix"]
     assert fixes == ["tester"] and res.tests.passed == res.tests.total == 1
+
+
+def test_page_logic_that_cannot_be_tested_is_flagged(tmp_path):
+    from prometheus.forge.team import page_logic_issues
+    (tmp_path / "index.html").write_text("<p id='t'></p>", encoding="utf-8")
+    (tmp_path / "logic.js").write_text("function f() { document.getElementById('t').textContent = 1; }\n",
+                                       encoding="utf-8")
+    issues = dict(page_logic_issues(tmp_path))
+    assert "exports nothing" in issues["logic.js"] and "document" in issues["logic.js"]
+    (tmp_path / "logic.js").write_text("export function f(n) { return n + 1; }\n", encoding="utf-8")
+    assert page_logic_issues(tmp_path) == []
+
+
+def test_python_projects_have_no_page_logic_issues(tmp_path):
+    from prometheus.forge.team import page_logic_issues
+    (tmp_path / "calc.py").write_text("x = 1\n", encoding="utf-8")
+    assert page_logic_issues(tmp_path) == []

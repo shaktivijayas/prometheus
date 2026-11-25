@@ -46,6 +46,25 @@ def broken_test_files(output: str) -> list[tuple[str, str]]:
     return issues
 
 
+_PAGE_APIS = re.compile(r"\b(document|window|setInterval|setTimeout|addEventListener|alert)\b")
+
+
+def page_logic_issues(project: Path) -> list[tuple[str, str]]:
+    """A web page's logic.js must be pure exported functions, or neither the tests nor forge_web can reach it."""
+    logic = Path(project) / "logic.js"
+    if not (Path(project) / "index.html").exists() or not logic.exists():
+        return []
+    code = logic.read_text(encoding="utf-8", errors="replace")
+    problems = []
+    if not re.search(r"^\s*export\s", code, re.M):
+        problems.append("logic.js exports nothing, so nothing can import or test it: write `export function ...`")
+    used = sorted(set(_PAGE_APIS.findall(code)))
+    if used:
+        problems.append(f"logic.js uses {', '.join(used)}; move all page and timer code to main.js and keep logic.js "
+                        "to pure functions that take values and return values")
+    return [("logic.js", "; ".join(problems))] if problems else []
+
+
 def _is_test(path: str) -> bool:
     return path.replace("\\", "/").startswith("tests/") or Path(path).name.startswith("test_")
 
@@ -152,15 +171,16 @@ class _Team:
     def review(self, round_) -> list[tuple[str, str]]:
         rep = self.board.tests
         unloadable = broken_test_files(rep.output)  # the tester's own mistakes: they go to the tester, not the coders
+        structural = page_logic_issues(self.project)  # checked by the harness, so a small reviewer can't miss it
         if "reviewer" in self.plan.roles:
             reply = self.ask("reviewer", "review", f"{self.board.context(CONTEXT_CHARS)}\n\nTEST RESULTS: "
                              f"{rep.passed}/{rep.total} passed\n{rep.output[-3000:]}\n\nReview the project.", 1200)
-            issues = unloadable + parse_issues(reply)
+            issues = unloadable + structural + parse_issues(reply)
             if rep.total == 0 and not unloadable:  # the reviewer may not notice; the tester must hear it
                 issues.insert(0, ("tests/", "pytest found no tests: write Python files tests/test_*.py"))
             self.log(round_, "reviewer", "review", reply, issues=len(issues))
         else:
-            issues = list(unloadable)
+            issues = unloadable + structural
             if rep.failed or (rep.total == 0 and not unloadable):
                 issues.append(("", "the tests fail or did not run:\n" + rep.output[-2500:]))
             self.log(round_, "harness", "review", f"{len(issues)} issue(s) from the test results", issues=len(issues))
