@@ -20,6 +20,7 @@ include = ["prometheus*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["live: needs real local models via Ollama (set FORGE_LIVE=1)"]
 
 [tool.setuptools.package-data]
 prometheus = ["forge/practice/**/*"]
