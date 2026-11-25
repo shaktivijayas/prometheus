@@ -24,9 +24,11 @@ ROLE_PROMPTS = {
         "When critiquing a plan, point out missing files, wrong boundaries or mismatched names, in at most 6 lines. "
         "When writing, write the shared modules assigned to you. " + FILE_FORMAT),
     "frontend": (
-        "You are the frontend developer: HTML, CSS and browser JavaScript. Use plain HTML/CSS/JS, with JavaScript "
-        "logic in ES modules (`export function`) so it can be tested, unless the task says otherwise. Use the exact "
-        "element ids the task asks for. " + FILE_FORMAT),
+        "You are the frontend developer: HTML, CSS and browser JavaScript. Use plain HTML/CSS/JS unless the task says "
+        "otherwise. Put the logic in logic.js as pure exported functions (`export function`) that take values and "
+        "return values: no document, window, timers or DOM elements in logic.js. main.js imports them and wires the "
+        "page (buttons, timers, display). index.html loads main.js with <script type=\"module\" src=\"main.js\">. "
+        "Use the exact element ids the task asks for. " + FILE_FORMAT),
     "backend": (
         "You are the backend developer: Python logic, data handling and APIs (FastAPI for web APIs, "
         "scikit-learn/numpy for machine learning). Use the exact file, function and endpoint names the task asks "
@@ -36,11 +38,13 @@ ROLE_PROMPTS = {
         "project's public functions or endpoints. Import project modules by file name (the project folder is on "
         "the import path). For FastAPI apps use fastapi.testclient.TestClient. Test only required behaviour, a few "
         "clear tests per feature.\n"
-        "For a web page, do not start a server: read index.html with html.parser.HTMLParser to check the element ids "
-        "exist, and test the JavaScript logic by running node from pytest, for example:\n"
-        "subprocess.run(['node', '--input-type=module', '-e', \"import {f} from './logic.js'; "
-        "if (f(2) !== 4) process.exit(1)\"], capture_output=True, text=True).returncode == 0\n"
-        "Tests run with the project folder as the working directory. " + FILE_FORMAT),
+        "For a web page, never import .js or .html files in Python and never start a server. Use the forge_web helper "
+        "the harness provides, exactly like this:\n"
+        "from forge_web import js, page_ids\n\n"
+        "def test_page_has_controls():\n    assert {\"start\", \"reset\"} <= page_ids()\n\n"
+        "def test_format():\n    assert js(\"format(1500)\") == \"25:00\"\n\n"
+        "js(expr) runs a JavaScript expression with every function exported by logic.js in scope and returns the "
+        "result as Python data. Test only pure functions exported by logic.js. " + FILE_FORMAT),
     "reviewer": (
         "You are the reviewer. Read the code and the test results and list concrete problems that make the project "
         "wrong, broken, or different from the task. Write one problem per line, exactly:\n"

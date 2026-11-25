@@ -131,8 +131,8 @@ class _Team:
         if run_pytest(self.project, self.python).total == 0:
             reply = self.ask("tester", "retry", f"{self.board.context(CONTEXT_CHARS)}\n\npytest found NO tests. Only "
                              "Python files named tests/test_*.py with functions named test_* are run; JavaScript test "
-                             "files (Jest, Mocha) are ignored. Rewrite the tests as pytest files. For web pages, check "
-                             "index.html with html.parser and run JavaScript logic through node with subprocess.")
+                             "files (Jest, Mocha) are ignored. Rewrite the tests as pytest files. For web pages use "
+                             "`from forge_web import js, page_ids` as your instructions show.")
             self.log(0, "tester", "retry", reply, files=self.write("tester", reply))
 
     def review(self, round_) -> list[tuple[str, str]]:
