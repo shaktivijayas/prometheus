@@ -99,3 +99,14 @@ def anchor_path(path: str, named: set[str]) -> str:
         return p
     matches = [n for n in named if p.endswith("/" + n)]
     return matches[0] if len(matches) == 1 else p
+
+
+def pytest_name(path: str) -> str:
+    """tests/tipcalc.py -> tests/test_tipcalc.py, so pytest collects it. Other files are left alone."""
+    p = path.replace("\\", "/")
+    folder, _, name = p.rpartition("/")
+    if folder != "tests" or not name.endswith(".py") or name in ("conftest.py", "__init__.py"):
+        return p
+    if name.startswith("test_") or name.endswith("_test.py"):
+        return p
+    return f"{folder}/test_{name}"
