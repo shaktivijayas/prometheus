@@ -228,5 +228,5 @@ def run_team(task: str, plan: TeamPlan, llm: LLM, project: Path, python: Path, n
     if "reviewer" in team.plan.roles:
         open_issues = len(team.review("final"))
     else:
-        open_issues = rep.failed + rep.errors
+        open_issues = rep.failed + rep.errors + len(page_logic_issues(project)) + (rep.total == 0)
     return TeamResult(team.board, rc, rep, open_issues, round(time.perf_counter() - t0, 3), team.calls)

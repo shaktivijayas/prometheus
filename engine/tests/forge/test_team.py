@@ -179,3 +179,12 @@ def test_python_projects_have_no_page_logic_issues(tmp_path):
     from prometheus.forge.team import page_logic_issues
     (tmp_path / "calc.py").write_text("x = 1\n", encoding="utf-8")
     assert page_logic_issues(tmp_path) == []
+
+
+def test_without_a_reviewer_missing_tests_and_page_logic_still_count_as_open(tmp_path):
+    page = ("### FILE: index.html\n```html\n<p id='t'></p>\n```\n"
+            "### FILE: logic.js\n```js\nfunction f() { document.title = 'x'; }\n```\n")
+    no_reviewer = TeamPlan(("planner", "backend", "tester", "integrator"), {}, 0, False, {}).validated()
+    llm = make_llm(extra={("backend", "write"): page, ("tester", "tests"): "none", ("tester", "retry"): "none"})
+    res = run_team("a page", no_reviewer, llm, tmp_path, PY, node=None)
+    assert res.tests.total == 0 and res.open_issues == 2  # no tests + logic.js
