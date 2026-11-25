@@ -47,6 +47,13 @@ def test_suite_has_20_tasks_4_per_kind():
         assert t.hidden_dir.is_dir() and list(t.hidden_dir.glob("test_*.py"))
 
 
+def test_every_hidden_test_file_parses():
+    import ast
+    for t in load_suite():
+        for f in t.hidden_dir.glob("*.py"):
+            ast.parse(f.read_text(encoding="utf-8"), filename=str(f))  # SyntaxError fails the test
+
+
 def test_every_task_states_its_interface():
     for t in load_suite():
         for needle in INTERFACES[t.name]:
