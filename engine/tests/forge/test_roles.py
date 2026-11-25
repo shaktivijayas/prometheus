@@ -21,3 +21,12 @@ def test_pytest_name_makes_test_files_collectable():
     for keep in ("tests/test_x.py", "tests/x_test.py", "tests/conftest.py", "tests/__init__.py", "tipcalc.py",
                  "tests/data.json", "tests/helpers/test_y.py"):
         assert pytest_name(keep) == keep
+
+
+def test_placeholder_folders_copied_from_the_format_example_are_dropped():
+    from prometheus.forge.roles import strip_placeholder
+    assert strip_placeholder("relative/path/to/index.html") == "index.html"
+    assert strip_placeholder("relative/path/to/tests/test_x.py") == "tests/test_x.py"
+    assert strip_placeholder("path/to/logic.js") == "logic.js"
+    assert strip_placeholder("relative/logic.js") == "logic.js"
+    assert strip_placeholder("src/path/to/x.py") == "src/path/to/x.py"  # only a leading placeholder

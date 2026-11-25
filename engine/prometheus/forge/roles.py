@@ -108,6 +108,14 @@ def anchor_path(path: str, named: set[str]) -> str:
     return matches[0] if len(matches) == 1 else p
 
 
+_PLACEHOLDER = re.compile(r"^(relative/path/to/|relative/path/|path/to/|relative/)")
+
+
+def strip_placeholder(path: str) -> str:
+    """Small models copy the format example's path literally ("relative/path/to/x.js"); keep only the real part."""
+    return _PLACEHOLDER.sub("", path.replace("\\", "/"), count=1)
+
+
 def pytest_name(path: str) -> str:
     """tests/tipcalc.py -> tests/test_tipcalc.py, so pytest collects it. Other files are left alone."""
     p = path.replace("\\", "/")
