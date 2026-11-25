@@ -153,3 +153,12 @@ def test_tester_is_asked_again_when_pytest_finds_no_tests(tmp_path):
                    node=None)
     retries = [e for e in res.board.log if e["role"] == "tester" and e["kind"] == "retry"]
     assert len(retries) == 1 and res.tests.passed == res.tests.total == 1
+
+
+def test_a_test_file_that_cannot_load_goes_back_to_the_tester(tmp_path):
+    broken = "### FILE: tests/test_calc.py\n```python\nfrom frontend import add\n\ndef test_add():\n    assert add(2, 3) == 5\n```\n"
+    no_reviewer = TeamPlan(("planner", "backend", "tester", "integrator"), {}, 1, False, {}).validated()
+    llm = make_llm(extra={("tester", "tests"): broken, ("tester", "retry"): broken})
+    res = run_team("add two numbers", no_reviewer, llm, tmp_path, PY, node=None)
+    fixes = [e["role"] for e in res.board.log if e["kind"] == "fix"]
+    assert fixes == ["tester"] and res.tests.passed == res.tests.total == 1

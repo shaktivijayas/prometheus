@@ -1,6 +1,7 @@
 """A team run: plan -> (debate) -> write -> test -> (review -> fix -> test) x rounds -> integrate -> final review."""
 from __future__ import annotations
 
+import re
 import time
 from collections import defaultdict
 from dataclasses import dataclass
@@ -30,6 +31,19 @@ class TeamResult:
 
 
 NON_CODING = {"planner", "tester", "reviewer"}  # they plan, test or review; code assigned to them goes to the integrator
+
+
+def broken_test_files(output: str) -> list[tuple[str, str]]:
+    """Test files pytest could not even load (bad imports, syntax), as issues with the error that stopped them."""
+    issues = []
+    output = output.replace("\r\n", "\n")
+    for m in re.finditer(r"_+ ERROR collecting (\S+\.py) _+\n(.*?)(?=\n_{5,} |\n={5,} |\Z)", output, re.S):
+        path = m.group(1).replace("\\", "/")
+        err = [ln for ln in m.group(2).splitlines() if ln.startswith("E ")][-3:]
+        issues.append((path, "pytest cannot load this file: " + " ".join(e[1:].strip() for e in err)
+                       + ". Import only modules that exist in the project; for web pages use "
+                       "`from forge_web import js, page_ids`."))
+    return issues
 
 
 def _is_test(path: str) -> bool:
@@ -137,16 +151,18 @@ class _Team:
 
     def review(self, round_) -> list[tuple[str, str]]:
         rep = self.board.tests
+        unloadable = broken_test_files(rep.output)  # the tester's own mistakes: they go to the tester, not the coders
         if "reviewer" in self.plan.roles:
             reply = self.ask("reviewer", "review", f"{self.board.context(CONTEXT_CHARS)}\n\nTEST RESULTS: "
                              f"{rep.passed}/{rep.total} passed\n{rep.output[-3000:]}\n\nReview the project.", 1200)
-            issues = parse_issues(reply)
-            if rep.total == 0:  # the reviewer may not notice; the tester must hear it
+            issues = unloadable + parse_issues(reply)
+            if rep.total == 0 and not unloadable:  # the reviewer may not notice; the tester must hear it
                 issues.insert(0, ("tests/", "pytest found no tests: write Python files tests/test_*.py"))
             self.log(round_, "reviewer", "review", reply, issues=len(issues))
         else:
-            bad = rep.total == 0 or rep.passed < rep.total
-            issues = [("", "the tests fail or did not run:\n" + rep.output[-2500:])] if bad else []
+            issues = list(unloadable)
+            if rep.failed or (rep.total == 0 and not unloadable):
+                issues.append(("", "the tests fail or did not run:\n" + rep.output[-2500:]))
             self.log(round_, "harness", "review", f"{len(issues)} issue(s) from the test results", issues=len(issues))
         self.board.issues = [Issue(i + 1, "reviewer" if "reviewer" in self.plan.roles else "harness", f, t)
                              for i, (f, t) in enumerate(issues)]
