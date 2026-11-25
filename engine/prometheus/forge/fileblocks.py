@@ -71,6 +71,8 @@ def write_files(root: Path, files: dict[str, str]) -> list[str]:
             target = safe_path(root, rel)
         except UnsafePath:
             continue
+        if re.fullmatch(r"\s*<[^<>\n]*>\s*", content or ""):  # the format example's "<full file content>", copied
+            continue
         if target.is_dir():  # a model named a folder as a file; the folder's contents matter more
             continue
         base = Path(root).resolve()

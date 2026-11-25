@@ -64,3 +64,8 @@ def test_a_file_that_would_replace_a_folder_is_skipped(tmp_path):
     (tmp_path / "tests" / "test_x.py").write_text("x", encoding="utf-8")
     assert write_files(tmp_path, {"tests": "junk", "a.py": "x = 1\n"}) == ["a.py"]
     assert (tmp_path / "tests" / "test_x.py").is_file()
+
+
+def test_placeholder_only_blocks_are_not_written(tmp_path):
+    from prometheus.forge.fileblocks import write_files
+    assert write_files(tmp_path, {"path.ext": "<full file content>\n", "a.py": "x = 1\n"}) == ["a.py"]
