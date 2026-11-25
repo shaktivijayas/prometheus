@@ -12,7 +12,7 @@ from .board import Board, Issue
 from .fileblocks import parse_files, write_files
 from .llm import LLM
 from .plan import OPTIONAL, TEMPS, TeamPlan
-from .roles import anchor_path, named_files, parse_assignments, parse_issues, system_prompt
+from .roles import anchor_path, named_files, parse_assignments, parse_issues, pytest_name, system_prompt
 from .sandbox import RunCheck, TestReport, check_runs, run_pytest
 
 CONTEXT_CHARS = 12000
@@ -26,6 +26,9 @@ class TeamResult:
     open_issues: int
     seconds: float
     calls: int
+
+
+NON_CODING = {"planner", "tester", "reviewer"}  # they plan, test or review; code assigned to them goes to the integrator
 
 
 def _is_test(path: str) -> bool:
@@ -54,7 +57,7 @@ class _Team:
         self.on_event(self.board.add_log(round_, role, kind, content, **extra))
 
     def write(self, role: str, reply: str) -> list[str]:
-        files = {anchor_path(p, self.named): c for p, c in parse_files(reply).items()}
+        files = {self.place(p): c for p, c in parse_files(reply).items()}
         written = write_files(self.project, files)
         for rel in written:
             self.board.files[rel] = (self.project / rel).read_text(encoding="utf-8")
@@ -62,18 +65,25 @@ class _Team:
         return written
 
     def assign(self, plan_text: str) -> dict[str, str]:
-        return {anchor_path(p, self.named): r for p, r in parse_assignments(plan_text).items()}
+        return {self.place(p): r for p, r in parse_assignments(plan_text).items()}
+
+    def place(self, path: str) -> str:
+        """Where a file the team names really goes: the task's own path, and a name pytest will collect."""
+        return pytest_name(anchor_path(path, self.named))
+
+    def coder(self, role: str | None) -> str:
+        return role if role in self.plan.roles and role not in NON_CODING else "integrator"
 
     def owner_of(self, path: str) -> str:
         if not path:
             return ""
         if _is_test(path):
             return "tester"
-        role = self.board.owners.get(path) or self.board.assignments.get(path)
-        return role if role in self.plan.roles else "integrator"
+        return self.coder(self.board.owners.get(path) or self.board.assignments.get(path))
 
     def code_owners(self) -> list[str]:
-        owners = {r for p, r in self.board.owners.items() if not _is_test(p) and r in self.plan.roles}
+        owners = {r for p, r in self.board.owners.items() if not _is_test(p) and r in self.plan.roles
+                  and r not in NON_CODING}
         return sorted(owners) or ["integrator"]
 
     def run_tests(self, round_) -> TestReport:
@@ -107,7 +117,7 @@ class _Team:
         for path, role in self.board.assignments.items():
             if _is_test(path):
                 continue
-            jobs[role if role in self.plan.roles and role != "tester" else "integrator"].append(path)
+            jobs[self.coder(role)].append(path)
         if not jobs:
             jobs["integrator"] = []
         for role, paths in jobs.items():

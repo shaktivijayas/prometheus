@@ -121,3 +121,21 @@ def test_files_the_task_names_land_where_the_task_says(tmp_path):
     res = run_team("Write a Python module `calc.py` with add(a, b).", DEFAULT_PLAN, llm, tmp_path, PY, node=None)
     assert (tmp_path / "calc.py").exists() and not (tmp_path / "calc" / "calc.py").exists()
     assert "calc.py" in res.board.assignments and res.tests.passed == 1
+
+
+def test_test_files_pytest_would_skip_are_renamed(tmp_path):
+    bad_name = TESTS.replace("tests/test_calc.py", "tests/calc.py")
+    res = run_team("add two numbers", DEFAULT_PLAN, make_llm(extra={("tester", "tests"): bad_name}), tmp_path, PY,
+                   node=None)
+    assert (tmp_path / "tests" / "test_calc.py").exists() and not (tmp_path / "tests" / "calc.py").exists()
+    assert res.tests.passed == res.tests.total == 1
+
+
+def test_files_assigned_to_non_coding_roles_go_to_the_integrator(tmp_path):
+    plan = "## Plan\n- add\n## Files\n- calc.py | planner | add\n- tests/test_calc.py | tester | tests\n"
+    code = "### FILE: calc.py\n```python\ndef add(a, b):\n    return a + b\n```\n"
+    res = run_team("add two numbers", DEFAULT_PLAN,
+                   make_llm(extra={("planner", "plan"): plan, ("integrator", "write"): code}), tmp_path, PY, node=None)
+    first_build = [e for e in res.board.log if e["round"] == 0 and e["kind"] == "write"]
+    assert [e["role"] for e in first_build][0] == "integrator" and "calc.py" in first_build[0]["files"]
+    assert all(e["role"] != "planner" for e in first_build)
