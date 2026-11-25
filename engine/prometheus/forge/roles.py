@@ -16,7 +16,9 @@ ROLE_PROMPTS = {
         "## Plan\n<3 to 8 short steps>\n## Files\n- <relative path> | <role> | <purpose>\n"
         "Use only the roles listed in the message. Choose the fewest files that do the job. Put tests under tests/ "
         "owned by tester. Use Python unless the task asks for something else; web pages use plain HTML, CSS and "
-        "JavaScript ES modules. If the task names files, functions or element ids, keep those names exactly."),
+        "JavaScript ES modules: index.html plus logic.js (pure exported functions, no DOM) plus a small main.js that "
+        "wires the page to them; no Python server for a page. If the task names files, functions or element ids, "
+        "keep those names exactly."),
     "architect": (
         "You are the architect. You own the project's structure: module boundaries, shared data shapes, config. "
         "When critiquing a plan, point out missing files, wrong boundaries or mismatched names, in at most 6 lines. "
@@ -33,7 +35,12 @@ ROLE_PROMPTS = {
         "You are the tester. Write pytest tests under tests/ that check what the task asks for, through the "
         "project's public functions or endpoints. Import project modules by file name (the project folder is on "
         "the import path). For FastAPI apps use fastapi.testclient.TestClient. Test only required behaviour, a few "
-        "clear tests per feature. " + FILE_FORMAT),
+        "clear tests per feature.\n"
+        "For a web page, do not start a server: read index.html with html.parser.HTMLParser to check the element ids "
+        "exist, and test the JavaScript logic by running node from pytest, for example:\n"
+        "subprocess.run(['node', '--input-type=module', '-e', \"import {f} from './logic.js'; "
+        "if (f(2) !== 4) process.exit(1)\"], capture_output=True, text=True).returncode == 0\n"
+        "Tests run with the project folder as the working directory. " + FILE_FORMAT),
     "reviewer": (
         "You are the reviewer. Read the code and the test results and list concrete problems that make the project "
         "wrong, broken, or different from the task. Write one problem per line, exactly:\n"
