@@ -1,6 +1,7 @@
 """Team plans: which children the Creator creates for a task, and how they work together."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -57,6 +58,22 @@ class TeamPlan:
 
 DEFAULT_PLAN = TeamPlan(("planner", "backend", "tester", "reviewer", "integrator"), {}, 1, False,
                         {"planner": 1}).validated()
+WEB_PLAN = TeamPlan(("planner", "frontend", "tester", "reviewer", "integrator"), {}, 1, False,
+                    {"planner": 1}).validated()
+FULLSTACK_PLAN = TeamPlan(("planner", "frontend", "backend", "tester", "reviewer", "integrator"), {}, 1, False,
+                          {"planner": 1}).validated()
+
+WEB_WORDS = {"page", "webpage", "website", "html", "css", "javascript", "frontend", "browser", "ui"}
+API_WORDS = {"api", "fastapi", "flask", "server", "endpoint", "endpoints", "backend", "database", "rest"}
+
+
+def default_plan(text: str) -> TeamPlan:
+    """The team to start with before the Creator has learned anything: staffed for the kind of project asked for."""
+    words = set(re.findall(r"[a-z]+", (text or "").lower()))
+    web, api = bool(words & WEB_WORDS), bool(words & API_WORDS)
+    if web and api:
+        return FULLSTACK_PLAN
+    return WEB_PLAN if web else DEFAULT_PLAN
 
 
 def random_plan(rng: np.random.Generator) -> TeamPlan:
@@ -68,7 +85,8 @@ def random_plan(rng: np.random.Generator) -> TeamPlan:
 
 
 def candidate_plans(rng: np.random.Generator, n: int = 256) -> list[TeamPlan]:
-    plans, seen = [DEFAULT_PLAN], {DEFAULT_PLAN.to_vector().tobytes()}
+    plans = [DEFAULT_PLAN, WEB_PLAN, FULLSTACK_PLAN]
+    seen = {p.to_vector().tobytes() for p in plans}
     tries = 0
     while len(plans) < n and tries < n * 50:
         tries += 1

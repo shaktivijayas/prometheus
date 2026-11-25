@@ -113,3 +113,10 @@ def test_learning_can_be_turned_off(tmp_path, monkeypatch):
     llm = make_llm()
     service.run_task("add", store, llm, service.creator_chooser(tmp_path, llm), learn=False)
     assert ExperienceLog(tmp_path / "creator").all() == []
+
+
+def test_new_creator_uses_the_default_it_is_given():
+    from prometheus.forge.plan import WEB_PLAN
+    c = ForgeCreator(seed=0)
+    plan, _ = c.choose(feats("a web page"), np.random.default_rng(0), default=WEB_PLAN)
+    assert plan == WEB_PLAN

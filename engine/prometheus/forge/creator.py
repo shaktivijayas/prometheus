@@ -78,9 +78,10 @@ class ForgeCreator:
         with torch.no_grad():
             return np.stack([net(xt).squeeze(-1).numpy() for net in self.nets])  # [k, n]
 
-    def choose(self, features: np.ndarray, rng: np.random.Generator, explore: bool = True) -> tuple[TeamPlan, dict]:
+    def choose(self, features: np.ndarray, rng: np.random.Generator, explore: bool = True,
+               default: TeamPlan = DEFAULT_PLAN) -> tuple[TeamPlan, dict]:
         if self.n_seen < MIN_EXPERIENCE:
-            return DEFAULT_PLAN, {"pred_mean": None, "pred_std": None, "ucb": None, "version": self.version,
+            return default, {"pred_mean": None, "pred_std": None, "ucb": None, "version": self.version,
                                   "reason": f"learning: default plan until {MIN_EXPERIENCE} tasks are done"}
         plans = candidate_plans(rng)
         preds = self._predict(features, plans)

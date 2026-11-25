@@ -10,7 +10,7 @@ import numpy as np
 
 from . import config
 from .llm import LLM, OllamaClient
-from .plan import DEFAULT_PLAN, TeamPlan, random_plan
+from .plan import TeamPlan, default_plan, random_plan
 from .scoring import score_attempt
 from .creator import Experience, ExperienceLog, ForgeCreator
 from .features import task_features
@@ -37,7 +37,7 @@ def make_chooser(name: str, seed: int = 0) -> Callable[[str], tuple[TeamPlan, di
     rng = np.random.default_rng(seed)
     if name == "random":
         return lambda text: (random_plan(rng), {"reason": "random plan"})
-    return lambda text: (DEFAULT_PLAN, {"reason": "default plan"})
+    return lambda text: (default_plan(text), {"reason": "default plan"})
 
 
 def creator_dir(home: Path) -> Path:
@@ -51,7 +51,7 @@ def creator_chooser(home: Path, llm: LLM, explore: bool = True, seed: int | None
 
     def choose(text: str) -> tuple[TeamPlan, dict]:
         f = task_features(text, llm)
-        plan, info = creator.choose(f, rng, explore=explore)
+        plan, info = creator.choose(f, rng, explore=explore, default=default_plan(text))
         return plan, {**info, "features": f.tolist()}
     return choose
 

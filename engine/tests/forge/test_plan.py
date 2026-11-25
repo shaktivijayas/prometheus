@@ -54,3 +54,20 @@ def test_candidates_unique_and_start_with_default():
     assert c[0] == DEFAULT_PLAN
     keys = [tuple(p.to_vector().tolist()) for p in c]
     assert len(set(keys)) == len(keys) == 64
+
+
+def test_default_plan_staffs_the_kind_of_project_the_task_asks_for():
+    from prometheus.forge.plan import FULLSTACK_PLAN, WEB_PLAN, default_plan
+    assert default_plan("build me a pomodoro timer page with start and reset") == WEB_PLAN
+    assert default_plan("Build a quiz app: `index.html` shows the question") == WEB_PLAN
+    assert default_plan("Write a FastAPI app in `app.py` for notes") == DEFAULT_PLAN
+    assert default_plan("Write a Python module `merge.py` with deep_merge") == DEFAULT_PLAN
+    assert default_plan("a web page for my notes, backed by an api server") == FULLSTACK_PLAN
+    assert "frontend" in WEB_PLAN.roles and "backend" not in WEB_PLAN.roles
+    assert {"frontend", "backend"} <= set(FULLSTACK_PLAN.roles)
+
+
+def test_candidates_include_every_default_plan():
+    from prometheus.forge.plan import FULLSTACK_PLAN, WEB_PLAN
+    c = candidate_plans(np.random.default_rng(0))
+    assert WEB_PLAN in c and FULLSTACK_PLAN in c
