@@ -49,3 +49,18 @@ def test_write_files_skips_unsafe(tmp_path):
     assert sorted(written) == ["good.py", "sub/b.py"]
     assert not (tmp_path / "evil.py").exists()
     assert (root / "sub" / "b.py").read_text(encoding="utf-8") == "b = 2\n"
+
+
+def test_a_stray_file_where_a_folder_is_needed_gives_way(tmp_path):
+    from prometheus.forge.fileblocks import write_files
+    (tmp_path / "tests").write_text("junk", encoding="utf-8")
+    assert write_files(tmp_path, {"tests/test_x.py": "def test_x():\n    pass\n"}) == ["tests/test_x.py"]
+    assert (tmp_path / "tests" / "test_x.py").is_file()
+
+
+def test_a_file_that_would_replace_a_folder_is_skipped(tmp_path):
+    from prometheus.forge.fileblocks import write_files
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_x.py").write_text("x", encoding="utf-8")
+    assert write_files(tmp_path, {"tests": "junk", "a.py": "x = 1\n"}) == ["a.py"]
+    assert (tmp_path / "tests" / "test_x.py").is_file()

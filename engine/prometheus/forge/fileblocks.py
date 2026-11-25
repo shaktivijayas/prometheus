@@ -71,6 +71,12 @@ def write_files(root: Path, files: dict[str, str]) -> list[str]:
             target = safe_path(root, rel)
         except UnsafePath:
             continue
+        if target.is_dir():  # a model named a folder as a file; the folder's contents matter more
+            continue
+        base = Path(root).resolve()
+        for parent in reversed(target.relative_to(base).parents[:-1]):
+            if (base / parent).is_file():  # a stray file sits where a folder is needed: the folder wins
+                (base / parent).unlink()
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8", newline="\n")
         written.append(target.relative_to(Path(root).resolve()).as_posix())
