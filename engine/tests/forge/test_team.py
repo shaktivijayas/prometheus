@@ -139,3 +139,17 @@ def test_files_assigned_to_non_coding_roles_go_to_the_integrator(tmp_path):
     first_build = [e for e in res.board.log if e["round"] == 0 and e["kind"] == "write"]
     assert [e["role"] for e in first_build][0] == "integrator" and "calc.py" in first_build[0]["files"]
     assert all(e["role"] != "planner" for e in first_build)
+
+
+def test_placeholder_paths_land_in_the_project_root(tmp_path):
+    code = "### FILE: relative/path/to/calc.py\n```python\ndef add(a, b):\n    return a + b\n```\n"
+    run_team("add two numbers", DEFAULT_PLAN, make_llm(extra={("backend", "write"): code}), tmp_path, PY, node=None)
+    assert (tmp_path / "calc.py").exists() and not (tmp_path / "relative").exists()
+
+
+def test_tester_is_asked_again_when_pytest_finds_no_tests(tmp_path):
+    jest = "### FILE: tests/test_calc.js\n```js\ndescribe('add', () => {});\n```\n"
+    res = run_team("add two numbers", DEFAULT_PLAN, make_llm(extra={("tester", "tests"): jest}), tmp_path, PY,
+                   node=None)
+    retries = [e for e in res.board.log if e["role"] == "tester" and e["kind"] == "retry"]
+    assert len(retries) == 1 and res.tests.passed == res.tests.total == 1

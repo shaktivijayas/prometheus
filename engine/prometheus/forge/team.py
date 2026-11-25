@@ -12,7 +12,8 @@ from .board import Board, Issue
 from .fileblocks import parse_files, write_files
 from .llm import LLM
 from .plan import OPTIONAL, TEMPS, TeamPlan
-from .roles import anchor_path, named_files, parse_assignments, parse_issues, pytest_name, system_prompt
+from .roles import (anchor_path, named_files, parse_assignments, parse_issues, pytest_name, strip_placeholder,
+                    system_prompt)
 from .sandbox import RunCheck, TestReport, check_runs, run_pytest
 
 CONTEXT_CHARS = 12000
@@ -69,7 +70,7 @@ class _Team:
 
     def place(self, path: str) -> str:
         """Where a file the team names really goes: the task's own path, and a name pytest will collect."""
-        return pytest_name(anchor_path(path, self.named))
+        return pytest_name(anchor_path(strip_placeholder(path), self.named))
 
     def coder(self, role: str | None) -> str:
         return role if role in self.plan.roles and role not in NON_CODING else "integrator"
@@ -127,6 +128,12 @@ class _Team:
             self.log(0, role, "write", reply, files=written)
         reply = self.ask("tester", "tests", f"{self.board.context(CONTEXT_CHARS)}\n\nWrite the tests.")
         self.log(0, "tester", "write", reply, files=self.write("tester", reply))
+        if run_pytest(self.project, self.python).total == 0:
+            reply = self.ask("tester", "retry", f"{self.board.context(CONTEXT_CHARS)}\n\npytest found NO tests. Only "
+                             "Python files named tests/test_*.py with functions named test_* are run; JavaScript test "
+                             "files (Jest, Mocha) are ignored. Rewrite the tests as pytest files. For web pages, check "
+                             "index.html with html.parser and run JavaScript logic through node with subprocess.")
+            self.log(0, "tester", "retry", reply, files=self.write("tester", reply))
 
     def review(self, round_) -> list[tuple[str, str]]:
         rep = self.board.tests
@@ -134,6 +141,8 @@ class _Team:
             reply = self.ask("reviewer", "review", f"{self.board.context(CONTEXT_CHARS)}\n\nTEST RESULTS: "
                              f"{rep.passed}/{rep.total} passed\n{rep.output[-3000:]}\n\nReview the project.", 1200)
             issues = parse_issues(reply)
+            if rep.total == 0:  # the reviewer may not notice; the tester must hear it
+                issues.insert(0, ("tests/", "pytest found no tests: write Python files tests/test_*.py"))
             self.log(round_, "reviewer", "review", reply, issues=len(issues))
         else:
             bad = rep.total == 0 or rep.passed < rep.total
