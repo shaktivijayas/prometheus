@@ -78,3 +78,24 @@ def parse_issues(text: str) -> list[tuple[str, str]]:
         if m:
             issues.append((m.group("file").strip().strip("`"), m.group("text")))
     return issues[:8]
+
+
+_NAMED = re.compile(r"`([\w./-]+\.[A-Za-z0-9]+)`")
+
+
+def named_files(task: str) -> set[str]:
+    """File paths the task names in backticks, e.g. `wordcount.py` or `js/logic.js`."""
+    return {m.strip("./") for m in _NAMED.findall(task) if "/" in m or not m.startswith(".")}
+
+
+def anchor_path(path: str, named: set[str]) -> str:
+    """Move a nested copy of a file the task names (wordcount/wordcount.py) to the path the task names.
+
+    Small models often nest modules in a folder, and then the task's own imports and tests cannot find them.
+    Test files stay where the tester put them.
+    """
+    p = path.replace("\\", "/").strip()
+    if p in named or p.startswith("tests/") or p.rsplit("/", 1)[-1].startswith("test_"):
+        return p
+    matches = [n for n in named if p.endswith("/" + n)]
+    return matches[0] if len(matches) == 1 else p

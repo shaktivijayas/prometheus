@@ -12,7 +12,7 @@ from .board import Board, Issue
 from .fileblocks import parse_files, write_files
 from .llm import LLM
 from .plan import OPTIONAL, TEMPS, TeamPlan
-from .roles import parse_assignments, parse_issues, system_prompt
+from .roles import anchor_path, named_files, parse_assignments, parse_issues, system_prompt
 from .sandbox import RunCheck, TestReport, check_runs, run_pytest
 
 CONTEXT_CHARS = 12000
@@ -38,6 +38,7 @@ class _Team:
         self.project, self.python, self.node = Path(project), python, node
         self.on_event = on_event
         self.tags = model_tags or config.models()
+        self.named = named_files(task)
         self.board = Board(task=task)
         self.calls = 0
 
@@ -53,12 +54,15 @@ class _Team:
         self.on_event(self.board.add_log(round_, role, kind, content, **extra))
 
     def write(self, role: str, reply: str) -> list[str]:
-        files = parse_files(reply)
+        files = {anchor_path(p, self.named): c for p, c in parse_files(reply).items()}
         written = write_files(self.project, files)
         for rel in written:
             self.board.files[rel] = (self.project / rel).read_text(encoding="utf-8")
             self.board.owners[rel] = role
         return written
+
+    def assign(self, plan_text: str) -> dict[str, str]:
+        return {anchor_path(p, self.named): r for p, r in parse_assignments(plan_text).items()}
 
     def owner_of(self, path: str) -> str:
         if not path:
@@ -82,7 +86,7 @@ class _Team:
     def make_plan(self) -> None:
         reply = self.ask("planner", "plan", f"Task:\n{self.task}\n\nWrite the plan and file list.")
         self.board.plan_text = reply
-        self.board.assignments = parse_assignments(reply)
+        self.board.assignments = self.assign(reply)
         self.log(0, "planner", "plan", reply)
         if self.plan.debate:
             critiques = []
@@ -95,7 +99,7 @@ class _Team:
                                + "\n".join(critiques) + "\n\nRewrite the plan and file list, taking the useful "
                                "critiques into account. Same two sections.")
             self.board.plan_text = revised
-            self.board.assignments = parse_assignments(revised) or self.board.assignments
+            self.board.assignments = self.assign(revised) or self.board.assignments
             self.log(0, "planner", "debate", revised)
 
     def write_code(self) -> None:

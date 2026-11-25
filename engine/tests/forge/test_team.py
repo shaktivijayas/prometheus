@@ -111,3 +111,13 @@ def test_models_and_temperatures_follow_plan(tmp_path):
     backend_calls = [c for c in llm.calls if role_of(c["system"]) == "backend"]
     assert backend_calls and all(c["model"] == "L" and c["temperature"] == 0.8 for c in backend_calls)
     assert all(c["model"] == "S" for c in llm.calls if role_of(c["system"]) == "planner")
+
+
+def test_files_the_task_names_land_where_the_task_says(tmp_path):
+    # Small models often nest the named module in a folder; the hidden tests then cannot import it.
+    nested_plan = "## Plan\n- add\n## Files\n- calc/calc.py | backend | add\n- tests/test_calc.py | tester | tests\n"
+    nested_write = "### FILE: calc/calc.py\n```python\ndef add(a, b):\n    return a + b\n```\n"
+    llm = make_llm(extra={("planner", "plan"): nested_plan, ("backend", "write"): nested_write})
+    res = run_team("Write a Python module `calc.py` with add(a, b).", DEFAULT_PLAN, llm, tmp_path, PY, node=None)
+    assert (tmp_path / "calc.py").exists() and not (tmp_path / "calc" / "calc.py").exists()
+    assert "calc.py" in res.board.assignments and res.tests.passed == 1
