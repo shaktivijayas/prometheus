@@ -1,0 +1,17 @@
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { copyFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+const dir = mkdtempSync(join(tmpdir(), "logic-"));
+const copy = join(dir, "logic.mjs");
+copyFileSync(join(process.argv[2], "logic.js"), copy);
+const m = await import(pathToFileURL(copy).href);
+let l = m.addContact([], "Zoe", "555-0101");
+l = m.addContact(l, "adam", "(555) 0199");
+assert.equal(m.addContact(l, "Copy", "5550101").length, 2);
+assert.equal(m.addContact(l, " ", "123").length, 2);
+assert.deepEqual(m.search(l, "o").map((c) => c.name), ["Zoe"]);
+assert.deepEqual(m.search(l, "555").map((c) => c.name), ["adam", "Zoe"]);
+assert.deepEqual(m.search(l, "0199").map((c) => c.name), ["adam"]);
+console.log("ok");

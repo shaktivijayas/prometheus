@@ -190,5 +190,53 @@
  {
   "name": "case_converter",
   "kind": "web"
+ },
+ {
+  "name": "habit_tracker",
+  "kind": "app"
+ },
+ {
+  "name": "shopping_list",
+  "kind": "app"
+ },
+ {
+  "name": "flashcards",
+  "kind": "app"
+ },
+ {
+  "name": "budget_app",
+  "kind": "app"
+ },
+ {
+  "name": "recipe_scaler",
+  "kind": "app"
+ },
+ {
+  "name": "reading_log",
+  "kind": "app"
+ },
+ {
+  "name": "tic_tac_toe",
+  "kind": "app"
+ },
+ {
+  "name": "kanban_board",
+  "kind": "app"
+ },
+ {
+  "name": "contact_book",
+  "kind": "app"
+ },
+ {
+  "name": "mood_journal",
+  "kind": "app"
+ },
+ {
+  "name": "stopwatch_laps",
+  "kind": "app"
+ },
+ {
+  "name": "memory_game",
+  "kind": "app"
  }
 ]

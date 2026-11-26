@@ -1,0 +1,18 @@
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { copyFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+const dir = mkdtempSync(join(tmpdir(), "logic-"));
+const copy = join(dir, "logic.mjs");
+copyFileSync(join(process.argv[2], "logic.js"), copy);
+const m = await import(pathToFileURL(copy).href);
+let e = m.addEntry([], "2025-02-03", 4, "ok");
+e = m.addEntry(e, "2025-02-01", 2, "meh");
+e = m.addEntry(e, "2025-02-03", 5, "great");
+assert.deepEqual(e.map((x) => [x.date, x.mood]), [["2025-02-01", 2], ["2025-02-03", 5]]);
+assert.equal(m.addEntry(e, "2025-02-04", 9, "").length, 2);
+assert.equal(m.averageMood(e), 3.5);
+assert.equal(m.averageMood([{ date: "a", mood: 1 }, { date: "b", mood: 2 }, { date: "c", mood: 2 }]), 1.7);
+assert.equal(m.averageMood([]), 0);
+console.log("ok");
