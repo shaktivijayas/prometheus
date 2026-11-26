@@ -8,9 +8,11 @@ from pathlib import Path
 
 import pytest
 
+from prometheus.forge import config
 from prometheus.forge.practice_run import TRAINING_DIR, hidden_score, load_suite
 
-PY = Path(sys.executable)
+RUNTIME = config.runtime_python()
+PY = RUNTIME if RUNTIME.exists() else Path(sys.executable)  # the venv generated projects really run in
 NODE = shutil.which("node")
 REFERENCE = Path(__file__).parent / "training_reference"
 TRAINING = load_suite(TRAINING_DIR) if (TRAINING_DIR / "suite.json").exists() else []
@@ -41,9 +43,11 @@ def test_training_and_practice_are_disjoint():
 
 
 def _skip_without_tools(task):
-    if task.kind == "backend":
+    if task.kind == "backend" and PY == Path(sys.executable):
         pytest.importorskip("fastapi")
         pytest.importorskip("httpx")
+    if task.kind == "ai" and PY == Path(sys.executable):
+        pytest.importorskip("sklearn")
     if task.kind in ("web", "app") and NODE is None:
         pytest.skip("node not installed")
 

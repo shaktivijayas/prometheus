@@ -46,5 +46,53 @@
  {
   "name": "anagram_groups",
   "kind": "script"
+ },
+ {
+  "name": "counter_api",
+  "kind": "backend"
+ },
+ {
+  "name": "bookmarks_api",
+  "kind": "backend"
+ },
+ {
+  "name": "inventory_api",
+  "kind": "backend"
+ },
+ {
+  "name": "poll_api",
+  "kind": "backend"
+ },
+ {
+  "name": "kv_store",
+  "kind": "backend"
+ },
+ {
+  "name": "bmi_api",
+  "kind": "backend"
+ },
+ {
+  "name": "dice_api",
+  "kind": "backend"
+ },
+ {
+  "name": "bill_split",
+  "kind": "backend"
+ },
+ {
+  "name": "text_stats_api",
+  "kind": "backend"
+ },
+ {
+  "name": "queue_api",
+  "kind": "backend"
+ },
+ {
+  "name": "leaderboard_api",
+  "kind": "backend"
+ },
+ {
+  "name": "events_api",
+  "kind": "backend"
  }
 ]
