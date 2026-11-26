@@ -19,6 +19,25 @@ def from_calls(calls: list[dict], source: str) -> list[dict]:
     return out
 
 
+def _eligible(rec) -> bool:
+    if rec.rating == -1:  # thumbs down: never trained on
+        return False
+    if rec.rating == 1:
+        return True
+    p = rec.parts or {}
+    return p.get("total", 0) > 0 and p.get("passed") == p.get("total")
+
+
+def from_real_tasks(store) -> list[dict]:
+    """The owner's own tasks that passed all their tests or got a thumbs-up (only those with recorded calls)."""
+    out = []
+    for rec in store.all():
+        board = store.board(rec.id) or {}
+        if _eligible(rec) and board.get("calls"):
+            out += from_calls(board["calls"], f"real:{rec.id}")
+    return out
+
+
 def ids_in(path: Path) -> set[str]:
     p = Path(path)
     if not p.exists():

@@ -104,3 +104,46 @@ def test_harvest_resume_does_not_duplicate(tmp_path, monkeypatch):
 def test_harvest_refuses_practice_tasks(tmp_path):
     with pytest.raises(ValueError):
         run_harvest(slug_llm(), tmp_path, tasks=["wordcount"])
+
+
+def _real(store, passed, total, rating, with_calls=True):
+    from prometheus.forge.board import Board
+    rec = store.new("a real task")
+    rec.parts = {"runs_ok": True, "passed": passed, "total": total, "open_issues": 0, "seconds": 1.0}
+    rec.rating, rec.status = rating, "done"
+    board = Board("a real task")
+    if with_calls:
+        board.calls.append({"role": "backend", "kind": "write", "model": "m", "system": "s",
+                            "user": f"u {rec.id}", "reply": "r"})
+    store.save(rec, board)
+    return rec.id
+
+
+def test_passing_real_task_is_used(tmp_path):
+    from prometheus.forge.store import TaskStore
+    store = TaskStore(tmp_path)
+    tid = _real(store, 2, 2, None)
+    _real(store, 1, 2, None)  # some tests failed and no rating: not used
+    _real(store, 0, 0, None)  # no tests at all: not used
+    assert [e["source"] for e in examples.from_real_tasks(store)] == [f"real:{tid}"]
+
+
+def test_thumbs_up_is_used_even_if_tests_failed(tmp_path):
+    from prometheus.forge.store import TaskStore
+    store = TaskStore(tmp_path)
+    tid = _real(store, 0, 3, 1)
+    assert [e["source"] for e in examples.from_real_tasks(store)] == [f"real:{tid}"]
+
+
+def test_thumbs_down_is_never_used(tmp_path):
+    from prometheus.forge.store import TaskStore
+    store = TaskStore(tmp_path)
+    _real(store, 3, 3, -1)
+    assert examples.from_real_tasks(store) == []
+
+
+def test_old_tasks_without_calls_are_skipped(tmp_path):
+    from prometheus.forge.store import TaskStore
+    store = TaskStore(tmp_path)
+    _real(store, 2, 2, 1, with_calls=False)
+    assert examples.from_real_tasks(store) == []
