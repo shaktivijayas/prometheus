@@ -94,5 +94,53 @@
  {
   "name": "events_api",
   "kind": "backend"
+ },
+ {
+  "name": "line_fit",
+  "kind": "ai"
+ },
+ {
+  "name": "knn_classifier",
+  "kind": "ai"
+ },
+ {
+  "name": "feature_scaling",
+  "kind": "ai"
+ },
+ {
+  "name": "vector_search",
+  "kind": "ai"
+ },
+ {
+  "name": "tfidf_keywords",
+  "kind": "ai"
+ },
+ {
+  "name": "flower_classifier",
+  "kind": "ai"
+ },
+ {
+  "name": "summarize_llm",
+  "kind": "ai"
+ },
+ {
+  "name": "rag_lookup",
+  "kind": "ai"
+ },
+ {
+  "name": "smoothing",
+  "kind": "ai"
+ },
+ {
+  "name": "classification_metrics",
+  "kind": "ai"
+ },
+ {
+  "name": "data_split",
+  "kind": "ai"
+ },
+ {
+  "name": "outlier_finder",
+  "kind": "ai"
  }
 ]
