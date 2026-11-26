@@ -18,11 +18,15 @@ def forge_home() -> Path:
     return Path(env) if env else REPO_ROOT / "forge_home"
 
 
-def models() -> dict[str, str]:
+def models(home: Path | None = None) -> dict[str, str]:
+    """Ollama tags by size word. "tuned" is the latest Stage C round in <home>/tuning, or the small model."""
+    from .tuning import rounds
     out = dict(DEFAULT_MODELS)
     env = os.environ.get("PROMETHEUS_FORGE_MODELS")
     if env:
         out.update({k: str(v) for k, v in json.loads(env).items() if k in DEFAULT_MODELS})
+    latest = rounds.latest(home if home is not None else forge_home())
+    out["tuned"] = latest["tag"] if latest else out["small"]
     return out
 
 

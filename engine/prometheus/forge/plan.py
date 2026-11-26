@@ -9,16 +9,17 @@ import numpy as np
 ROLES = ("planner", "architect", "frontend", "backend", "tester", "reviewer", "integrator")
 REQUIRED = ("planner", "tester", "integrator")
 OPTIONAL = ("architect", "frontend", "backend", "reviewer")
-MODELS = ("small", "large")
+MODELS = ("small", "tuned", "large")  # tuned: the latest Stage C round (small if none)
 TEMPS = (0.2, 0.5, 0.8)
 MAX_ROUNDS = 3
 PLAN_DIM = len(OPTIONAL) + len(ROLES) + (MAX_ROUNDS + 1) + 1 + len(ROLES)  # 23
+MODEL_LEVEL = {"small": 0.0, "tuned": 0.5, "large": 1.0}  # one feature per role, so old checkpoints stay valid
 
 
 @dataclass(frozen=True)
 class TeamPlan:
     roles: tuple[str, ...]
-    model: dict[str, str] = field(default_factory=dict)   # role -> "small" | "large"
+    model: dict[str, str] = field(default_factory=dict)   # role -> "small" | "tuned" | "large"
     rounds: int = 1                                         # review-and-fix rounds, 0..3
     debate: bool = False                                    # children may challenge the plan before coding
     temp: dict[str, int] = field(default_factory=dict)      # role -> index into TEMPS
@@ -34,7 +35,7 @@ class TeamPlan:
     def to_vector(self) -> np.ndarray:
         p = self.validated()
         v = [1.0 if r in p.roles else 0.0 for r in OPTIONAL]
-        v += [1.0 if r in p.roles and p.model[r] == "large" else 0.0 for r in ROLES]
+        v += [MODEL_LEVEL[p.model[r]] if r in p.roles else 0.0 for r in ROLES]
         v += [1.0 if p.rounds == k else 0.0 for k in range(MAX_ROUNDS + 1)]
         v += [1.0 if p.debate else 0.0]
         v += [p.temp[r] / (len(TEMPS) - 1) if r in p.roles else 0.0 for r in ROLES]
@@ -52,7 +53,7 @@ class TeamPlan:
 
     def describe(self) -> str:
         p = self.validated()
-        team = ", ".join(f"{r}{' (large)' if p.model[r] == 'large' else ''}" for r in p.roles)
+        team = ", ".join(f"{r}{'' if p.model[r] == 'small' else f' ({p.model[r]})'}" for r in p.roles)
         return f"{team}; {p.rounds} review round{'s' if p.rounds != 1 else ''}{'; debate' if p.debate else ''}"
 
 
@@ -78,7 +79,7 @@ def default_plan(text: str) -> TeamPlan:
 
 def random_plan(rng: np.random.Generator) -> TeamPlan:
     roles = [r for r in OPTIONAL if rng.random() < 0.5]
-    model = {r: MODELS[int(rng.integers(2))] for r in ROLES}
+    model = {r: MODELS[int(rng.integers(len(MODELS)))] for r in ROLES}
     temp = {r: int(rng.integers(len(TEMPS))) for r in ROLES}
     return TeamPlan(tuple(roles), model, int(rng.integers(MAX_ROUNDS + 1)), bool(rng.random() < 0.5),
                     temp).validated()

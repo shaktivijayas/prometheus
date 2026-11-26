@@ -71,3 +71,17 @@ def test_candidates_include_every_default_plan():
     from prometheus.forge.plan import FULLSTACK_PLAN, WEB_PLAN
     c = candidate_plans(np.random.default_rng(0))
     assert WEB_PLAN in c and FULLSTACK_PLAN in c
+
+
+def test_plan_vector_has_tuned_flags():
+    p = TeamPlan(("planner", "tester", "integrator"), {"tester": "tuned"}, 1, False, {}).validated()
+    assert p.model["tester"] == "tuned" and p.to_vector().shape == (PLAN_DIM,)
+    assert p.to_vector()[len(OPTIONAL) + ROLES.index("tester")] == 0.5  # small 0, tuned 0.5, large 1
+    assert "tester (tuned)" in p.describe()
+    assert TeamPlan.from_dict(p.to_dict()) == p
+
+
+def test_random_plans_use_all_three_models():
+    rng = np.random.default_rng(0)
+    seen = {m for _ in range(200) for m in random_plan(rng).model.values()}
+    assert seen == {"small", "tuned", "large"}

@@ -137,7 +137,11 @@ class ForgeCreator:
         latest = max(json.loads(index_path.read_text(encoding="utf-8")), key=lambda e: e["version"])
         state = torch.load(Path(directory) / latest["file"], weights_only=False)
         c = cls(k=state["k"], hidden=state["hidden"], beta=state["beta"], seed=state["seed"])
+        c.version, c.n_seen = state["version"], state["n_seen"]
+        saved_in = state["nets"][0]["0.weight"].shape[1]
+        if saved_in != TASK_DIM + PLAN_DIM:  # the plan format grew (e.g. Stage C's "tuned"): relearn from experience
+            c.learn(ExperienceLog(directory).all())
+            return c
         for net, sd in zip(c.nets, state["nets"]):
             net.load_state_dict(sd)
-        c.version, c.n_seen = state["version"], state["n_seen"]
         return c

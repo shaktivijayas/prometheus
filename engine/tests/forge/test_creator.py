@@ -128,3 +128,23 @@ def test_task_detail_never_includes_calls(tmp_path, monkeypatch):  # private, li
     rec = service.run_task("add", store, make_llm(), service.make_chooser("default"), learn=False)
     assert store.board(rec.id)["calls"]  # saved on disk for training
     assert "calls" not in service.task_detail(store, rec.id)["board"]
+
+
+def test_creator_rebuilds_when_plan_dim_changes(tmp_path, monkeypatch):
+    import torch
+    from prometheus.forge import creator as creator_mod
+    log = ExperienceLog(tmp_path)
+    for i in range(3):
+        log.add(Experience(f"T{i}", feats(f"t{i}").tolist(), DEFAULT_PLAN.to_dict(), 0.5))
+    with monkeypatch.context() as m:  # a checkpoint from a different plan format (nets built for 20-dim plans)
+        m.setattr(creator_mod, "PLAN_DIM", 20)
+        old = ForgeCreator(seed=0)
+    old.version, old.n_seen = 3, 3
+    path = old.save(tmp_path)
+    state = torch.load(path, weights_only=False)
+    state.pop("plan_dim", None)
+    torch.save(state, path)
+    c = ForgeCreator.load(tmp_path)
+    assert c.n_seen == 3 and c.version > 3
+    plan, _ = c.choose(feats("x"), np.random.default_rng(0))
+    assert plan is not None
