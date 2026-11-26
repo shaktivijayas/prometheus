@@ -1,0 +1,14 @@
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { copyFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+const dir = mkdtempSync(join(tmpdir(), "logic-"));
+const copy = join(dir, "logic.mjs");
+copyFileSync(join(process.argv[2], "logic.js"), copy);
+const m = await import(pathToFileURL(copy).href);
+assert.equal(m.ageOn("2000-05-20", "2025-05-19"), 24);
+assert.equal(m.ageOn("2000-05-20", "2025-05-20"), 25);
+assert.equal(m.ageOn("2000-02-29", "2001-03-01"), 1);
+assert.equal(m.ageOn("2030-01-01", "2025-01-01"), -1);
+console.log("ok");

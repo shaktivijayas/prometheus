@@ -142,5 +142,53 @@
  {
   "name": "outlier_finder",
   "kind": "ai"
+ },
+ {
+  "name": "tip_page",
+  "kind": "web"
+ },
+ {
+  "name": "password_meter",
+  "kind": "web"
+ },
+ {
+  "name": "color_mixer",
+  "kind": "web"
+ },
+ {
+  "name": "char_counter",
+  "kind": "web"
+ },
+ {
+  "name": "age_page",
+  "kind": "web"
+ },
+ {
+  "name": "grade_page",
+  "kind": "web"
+ },
+ {
+  "name": "clock_page",
+  "kind": "web"
+ },
+ {
+  "name": "quote_rotator",
+  "kind": "web"
+ },
+ {
+  "name": "dice_page",
+  "kind": "web"
+ },
+ {
+  "name": "countdown_page",
+  "kind": "web"
+ },
+ {
+  "name": "loan_page",
+  "kind": "web"
+ },
+ {
+  "name": "case_converter",
+  "kind": "web"
  }
 ]

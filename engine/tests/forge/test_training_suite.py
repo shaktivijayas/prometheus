@@ -19,8 +19,12 @@ TRAINING = load_suite(TRAINING_DIR) if (TRAINING_DIR / "suite.json").exists() el
 NAMES = [t.name for t in TRAINING]
 
 
+PAGE_NOTE = "Use plain HTML, CSS and JavaScript."  # the standard closing note every page task shares
+
+
 def _words(text):
-    return set(re.findall(r"[a-z]+", text.lower()))
+    """The task's own words: the standard page note, identical in both suites, is not task content."""
+    return set(re.findall(r"[a-z]+", text.split(PAGE_NOTE)[0].lower()))
 
 
 def test_training_suite_has_60_tasks_12_per_kind():

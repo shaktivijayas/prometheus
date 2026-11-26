@@ -1,0 +1,17 @@
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { copyFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+const dir = mkdtempSync(join(tmpdir(), "logic-"));
+const copy = join(dir, "logic.mjs");
+copyFileSync(join(process.argv[2], "logic.js"), copy);
+const m = await import(pathToFileURL(copy).href);
+const seq = [0, 0.5, 0.999];
+let i = 0;
+const rng = () => seq[i++ % seq.length];
+assert.deepEqual(m.rollDice(3, 6, rng), [1, 4, 6]);
+assert.equal(m.sum([1, 4, 6]), 11);
+assert.equal(m.sum([]), 0);
+assert.equal(m.rollDice(0, 6, rng).length, 0);
+console.log("ok");

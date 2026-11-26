@@ -1,0 +1,13 @@
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { copyFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+const dir = mkdtempSync(join(tmpdir(), "logic-"));
+const copy = join(dir, "logic.mjs");
+copyFileSync(join(process.argv[2], "logic.js"), copy);
+const m = await import(pathToFileURL(copy).href);
+assert.deepEqual(m.timeLeft(0, ((2 * 24 + 3) * 60 + 4) * 60000 + 5000), { days: 2, hours: 3, minutes: 4, seconds: 5 });
+assert.deepEqual(m.timeLeft(10000, 5000), { days: 0, hours: 0, minutes: 0, seconds: 0 });
+assert.deepEqual(m.timeLeft(0, 1999), { days: 0, hours: 0, minutes: 0, seconds: 1 });
+console.log("ok");

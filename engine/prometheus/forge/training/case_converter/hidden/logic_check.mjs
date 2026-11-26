@@ -1,0 +1,15 @@
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { copyFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+const dir = mkdtempSync(join(tmpdir(), "logic-"));
+const copy = join(dir, "logic.mjs");
+copyFileSync(join(process.argv[2], "logic.js"), copy);
+const m = await import(pathToFileURL(copy).href);
+assert.equal(m.toCase("hello world", "camel"), "helloWorld");
+assert.equal(m.toCase("Hello, big World!", "snake"), "hello_big_world");
+assert.equal(m.toCase("make-it_KEBAB", "kebab"), "make-it-kebab");
+assert.equal(m.toCase("the quick fox", "title"), "The Quick Fox");
+assert.equal(m.toCase("", "camel"), "");
+console.log("ok");

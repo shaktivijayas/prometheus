@@ -1,0 +1,14 @@
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { copyFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+const dir = mkdtempSync(join(tmpdir(), "logic-"));
+const copy = join(dir, "logic.mjs");
+copyFileSync(join(process.argv[2], "logic.js"), copy);
+const m = await import(pathToFileURL(copy).href);
+assert.equal(m.toHex(255, 0, 128), "#ff0080");
+assert.equal(m.toHex(300, -5, 15.6), "#ff0010");
+assert.deepEqual(m.fromHex("#1a2B3c"), { r: 26, g: 43, b: 60 });
+assert.deepEqual(m.fromHex("000000"), { r: 0, g: 0, b: 0 });
+console.log("ok");

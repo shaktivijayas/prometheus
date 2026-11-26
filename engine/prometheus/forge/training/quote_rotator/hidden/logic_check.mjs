@@ -1,0 +1,15 @@
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { copyFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+const dir = mkdtempSync(join(tmpdir(), "logic-"));
+const copy = join(dir, "logic.mjs");
+copyFileSync(join(process.argv[2], "logic.js"), copy);
+const m = await import(pathToFileURL(copy).href);
+assert.equal(m.nextIndex(2, 3), 0);
+assert.equal(m.nextIndex(0, 3), 1);
+assert.equal(m.prevIndex(0, 3), 2);
+assert.equal(m.pick(["a", "b"], 5), "b");
+assert.equal(m.pick([], 0), "");
+console.log("ok");
