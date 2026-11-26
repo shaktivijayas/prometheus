@@ -72,7 +72,7 @@ def cmd_practice(args) -> None:
     except ForgeSetupError as exc:
         _fail(str(exc))
     out = run_practice(args.arms.split(","), [int(x) for x in args.seeds.split(",")], llm, config.forge_home(),
-                       tasks=args.tasks.split(",") if args.tasks else None,
+                       tasks=args.tasks.split(",") if args.tasks else None, resume=args.resume,
                        progress=lambda arm, seed, name, r: print(f"  {arm} s{seed} {name}: hidden tests "
                                                                  f"{r['passed']}/{r['total']}", flush=True))
     print("\nhidden-test pass rate (mean +/- std over tasks and seeds)")
@@ -117,6 +117,7 @@ def add_commands(sub) -> None:
     pr.add_argument("--arms", default="creator,default,random")
     pr.add_argument("--seeds", default="0")
     pr.add_argument("--tasks", default=None, help="comma-separated task names (default: all 20)")
+    pr.add_argument("--resume", action="store_true", help="skip builds a stopped run already saved")
     pr.set_defaults(func=cmd_practice)
     sv = sub.add_parser("serve", help="run the lab dashboard with Forge on 127.0.0.1")
     sv.add_argument("--port", type=int, default=5190)

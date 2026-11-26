@@ -56,24 +56,36 @@ def _chooser(arm: str, home: Path, llm: LLM, seed: int):
 
 
 def run_practice(arms: list[str], seeds: list[int], llm: LLM, home: Path, tasks: list[str] | None = None,
-                 progress: Callable[[str, int, str, dict], None] = lambda *a: None) -> dict:
+                 progress: Callable[[str, int, str, dict], None] = lambda *a: None, resume: bool = False) -> dict:
+    """With resume=True, builds already saved in practice/partial.json (from a run that was stopped) are skipped.
+    For the random arm this changes which random plans the remaining tasks get, but not how they are scored."""
     home = Path(home)
+    d = home / "practice"
+    d.mkdir(parents=True, exist_ok=True)
+    partial_path = d / "partial.json"
     suite = [t for t in load_suite() if tasks is None or t.name in tasks]
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp, rows = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"), []
+    if resume and partial_path.exists():
+        saved = json.loads(partial_path.read_text(encoding="utf-8"))
+        stamp, rows = saved["created"], saved["rows"]
+    done = {(r["arm"], r["seed"], r["task"]) for r in rows}
     python, node = service.toolchain(home)
-    per_task: dict[str, dict[str, list[float]]] = {t.name: {a: [] for a in arms} for t in suite}
-    rows = []
     for arm in arms:
         for seed in seeds:
             store = TaskStore(home / "practice" / "work" / stamp / f"{arm}_s{seed}")
             choose = _chooser(arm, home, llm, seed)
             for t in suite:
+                if (arm, seed, t.name) in done:
+                    continue
                 rec = service.run_task(t.text, store, llm, choose, learn=False)
                 res = hidden_score(store.project_dir(rec.id), t, python, node)
-                per_task[t.name][arm].append(res["rate"])
-                rows.append({"arm": arm, "seed": seed, "task": t.name, "kind": t.kind, "plan": rec.plan,
-                             "seconds": rec.parts.get("seconds"), **res})
+                rows.append(jsonable({"arm": arm, "seed": seed, "task": t.name, "kind": t.kind, "plan": rec.plan,
+                                      "seconds": rec.parts.get("seconds"), **res}))
+                partial_path.write_text(json.dumps({"created": stamp, "rows": rows}), encoding="utf-8")
                 progress(arm, seed, t.name, res)
+    rows = [r for r in rows if r["arm"] in arms and r["seed"] in seeds and r["task"] in {t.name for t in suite}]
+    per_task = {t.name: {a: [r["rate"] for r in rows if r["task"] == t.name and r["arm"] == a] for a in arms}
+                for t in suite}
     arm_stats = {}
     for arm in arms:
         rates = [r["rate"] for r in rows if r["arm"] == arm]
@@ -83,9 +95,8 @@ def run_practice(arms: list[str], seeds: list[int], llm: LLM, home: Path, tasks:
                     "tasks": {name: {a: float(np.mean(v)) if v else None for a, v in by.items()}
                               for name, by in per_task.items()},
                     "rows": rows})
-    d = home / "practice"
-    d.mkdir(parents=True, exist_ok=True)
     text = json.dumps(out, indent=1, allow_nan=False)
     (d / f"{stamp}.json").write_text(text, encoding="utf-8")
     (d / "latest.json").write_text(text, encoding="utf-8")
+    partial_path.unlink(missing_ok=True)
     return out

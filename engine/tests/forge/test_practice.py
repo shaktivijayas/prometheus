@@ -101,3 +101,26 @@ def test_run_practice_with_fake_llm_writes_results(tmp_path, monkeypatch):
         assert a["n"] == 2 and np.isfinite(a["mean"]) and np.isfinite(a["std"])
     assert set(out["tasks"]) == {"wordcount", "json_merge"}
     assert not (tmp_path / "creator" / "experience.json").exists()  # practice never teaches the Creator
+
+
+def test_practice_saves_after_each_build_and_resumes(tmp_path, monkeypatch):
+    monkeypatch.setattr(service, "toolchain", lambda home=None: (PY, NODE))
+    calls = []
+    real = service.run_task
+
+    def counting(*a, **k):
+        calls.append(a[0])
+        if len(calls) == 2:
+            raise KeyboardInterrupt  # stopped part-way, like the low-memory reaper
+        return real(*a, **k)
+    monkeypatch.setattr(service, "run_task", counting)
+    with pytest.raises(KeyboardInterrupt):
+        run_practice(["default"], [0], make_llm(), tmp_path, tasks=["wordcount", "json_merge"])
+    partial = json.loads((tmp_path / "practice" / "partial.json").read_text())
+    assert len(partial["rows"]) == 1
+
+    calls.clear()
+    monkeypatch.setattr(service, "run_task", real)
+    out = run_practice(["default"], [0], make_llm(), tmp_path, tasks=["wordcount", "json_merge"], resume=True)
+    assert out["arms"]["default"]["n"] == 2 and out["created"] == partial["created"]
+    assert not (tmp_path / "practice" / "partial.json").exists()
