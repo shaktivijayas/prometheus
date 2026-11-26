@@ -22,6 +22,7 @@ from .sandbox import check_runs, run_pytest
 from .store import TaskStore
 
 SUITE_DIR = Path(__file__).parent / "practice"
+TRAINING_DIR = Path(__file__).parent / "training"  # Stage C: same format, never overlapping the practice suite
 ARMS = ("creator", "default", "random")
 
 
@@ -33,10 +34,10 @@ class PracticeTask:
     hidden_dir: Path
 
 
-def load_suite() -> list[PracticeTask]:
-    entries = json.loads((SUITE_DIR / "suite.json").read_text(encoding="utf-8"))
-    return [PracticeTask(e["name"], e["kind"], (SUITE_DIR / e["name"] / "task.md").read_text(encoding="utf-8"),
-                         SUITE_DIR / e["name"] / "hidden") for e in entries]
+def load_suite(suite_dir: Path = SUITE_DIR) -> list[PracticeTask]:
+    entries = json.loads((suite_dir / "suite.json").read_text(encoding="utf-8"))
+    return [PracticeTask(e["name"], e["kind"], (suite_dir / e["name"] / "task.md").read_text(encoding="utf-8"),
+                         suite_dir / e["name"] / "hidden") for e in entries]
 
 
 def hidden_score(project: Path, task: PracticeTask, python: Path, node: str | None) -> dict:

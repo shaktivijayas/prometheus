@@ -1,0 +1,50 @@
+[
+ {
+  "name": "slugify",
+  "kind": "script"
+ },
+ {
+  "name": "roman_numerals",
+  "kind": "script"
+ },
+ {
+  "name": "caesar_cipher",
+  "kind": "script"
+ },
+ {
+  "name": "palindromes",
+  "kind": "script"
+ },
+ {
+  "name": "number_words",
+  "kind": "script"
+ },
+ {
+  "name": "run_length",
+  "kind": "script"
+ },
+ {
+  "name": "dedupe_lines",
+  "kind": "script"
+ },
+ {
+  "name": "word_wrap",
+  "kind": "script"
+ },
+ {
+  "name": "ini_parser",
+  "kind": "script"
+ },
+ {
+  "name": "durations",
+  "kind": "script"
+ },
+ {
+  "name": "matrix_ops",
+  "kind": "script"
+ },
+ {
+  "name": "anagram_groups",
+  "kind": "script"
+ }
+]
