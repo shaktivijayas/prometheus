@@ -96,6 +96,16 @@ def cmd_harvest(args) -> None:
     print(f"\n{out['passed']}/{out['attempts']} attempts passed; {out['kept']} training examples so far")
 
 
+def cmd_tune_setup(args) -> None:
+    from .tuning import setup_env
+    home = config.forge_home()
+    print(f"Stage C training environment in {home / 'tuning'} (about 6 GB of downloads)", flush=True)
+    problems = setup_env.run_setup(home, say=lambda s: print(s, flush=True))
+    if problems:
+        _fail("still missing:\n  " + "\n  ".join(problems))
+    print("ready")
+
+
 def cmd_serve(args) -> None:
     import os
 
@@ -140,6 +150,8 @@ def add_commands(sub) -> None:
     hv.add_argument("--tasks", default=None, help="comma-separated training task names (default: all 60)")
     hv.add_argument("--resume", action="store_true", help="skip attempts a stopped run already made")
     hv.set_defaults(func=cmd_harvest)
+    sub.add_parser("forge-tune-setup", help="Stage C: training venv, base weights and GGUF converter on D:"
+                   ).set_defaults(func=cmd_tune_setup)
     sv = sub.add_parser("serve", help="run the lab dashboard with Forge on 127.0.0.1")
     sv.add_argument("--port", type=int, default=5190)
     sv.add_argument("--build", action="store_true", help="rebuild the dashboard first")
