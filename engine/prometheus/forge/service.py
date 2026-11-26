@@ -145,4 +145,7 @@ def creator_info(home: Path, store: TaskStore | None = None) -> dict:
 
 def task_detail(store: TaskStore, task_id: str, events: list[dict] | None = None) -> dict:
     from dataclasses import asdict
-    return {"record": asdict(store.get(task_id)), "board": store.board(task_id), "events": events or []}
+    board = store.board(task_id)
+    if board is not None:
+        board = {k: v for k, v in board.items() if k != "calls"}  # transcripts never leave forge_home
+    return {"record": asdict(store.get(task_id)), "board": board, "events": events or []}

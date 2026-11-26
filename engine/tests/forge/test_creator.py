@@ -120,3 +120,11 @@ def test_new_creator_uses_the_default_it_is_given():
     c = ForgeCreator(seed=0)
     plan, _ = c.choose(feats("a web page"), np.random.default_rng(0), default=WEB_PLAN)
     assert plan == WEB_PLAN
+
+
+def test_task_detail_never_includes_calls(tmp_path, monkeypatch):  # private, like the transcript itself
+    monkeypatch.setattr(service, "toolchain", lambda home=None: (Path(sys.executable), None))
+    store = TaskStore(tmp_path)
+    rec = service.run_task("add", store, make_llm(), service.make_chooser("default"), learn=False)
+    assert store.board(rec.id)["calls"]  # saved on disk for training
+    assert "calls" not in service.task_detail(store, rec.id)["board"]

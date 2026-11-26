@@ -83,9 +83,12 @@ class _Team:
     def ask(self, role: str, kind: str, body: str, max_tokens: int = 3000) -> str:
         self.calls += 1
         msg = f"KIND: {kind}\nTEAM: {', '.join(self.plan.roles)}\n\n{body}"
-        return self.llm.complete(system_prompt(role), [{"role": "user", "content": msg}],
-                                 model=self.tags[self.plan.model[role]],
-                                 temperature=TEMPS[self.plan.temp[role]], max_tokens=max_tokens)
+        system, model = system_prompt(role), self.tags[self.plan.model[role]]
+        reply = self.llm.complete(system, [{"role": "user", "content": msg}], model=model,
+                                  temperature=TEMPS[self.plan.temp[role]], max_tokens=max_tokens)
+        self.board.calls.append({"role": role, "kind": kind, "model": model, "system": system, "user": msg,
+                                 "reply": reply})
+        return reply
 
     def log(self, round_, role, kind, content, **extra) -> None:
         self.on_event(self.board.add_log(round_, role, kind, content, **extra))

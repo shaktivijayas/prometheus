@@ -27,6 +27,7 @@ class Board:
     tests: TestReport | None = None
     issues: list[Issue] = field(default_factory=list)
     log: list[dict] = field(default_factory=list)
+    calls: list[dict] = field(default_factory=list)  # every child call, in full: private training material
 
     def add_log(self, round_: int | str, role: str, kind: str, content: str, **extra) -> dict:
         entry = {"round": round_, "role": role, "kind": kind, "content": content, **extra}
@@ -55,4 +56,4 @@ class Board:
         return {"task": self.task, "plan_text": self.plan_text, "assignments": dict(self.assignments),
                 "owners": dict(self.owners), "files": dict(self.files),
                 "tests": self.tests.to_dict() if self.tests else None,
-                "issues": [i.to_dict() for i in self.issues], "log": list(self.log)}
+                "issues": [i.to_dict() for i in self.issues], "log": list(self.log), "calls": list(self.calls)}

@@ -188,3 +188,12 @@ def test_without_a_reviewer_missing_tests_and_page_logic_still_count_as_open(tmp
     llm = make_llm(extra={("backend", "write"): page, ("tester", "tests"): "none", ("tester", "retry"): "none"})
     res = run_team("a page", no_reviewer, llm, tmp_path, PY, node=None)
     assert res.tests.total == 0 and res.open_issues == 2  # no tests + logic.js
+
+
+def test_every_child_call_is_recorded(tmp_path):
+    res = run_team("add two numbers", DEFAULT_PLAN, make_llm(), tmp_path, PY, node=None)
+    calls = res.board.calls
+    assert len(calls) == res.calls
+    assert {"role", "kind", "model", "system", "user", "reply"} <= set(calls[0])
+    assert calls[0]["role"] == "planner" and calls[0]["user"].startswith("KIND: plan")
+    assert res.board.to_dict()["calls"] == calls
