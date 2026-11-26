@@ -29,7 +29,7 @@ def parse_files(text: str) -> dict[str, str]:
         if not m:
             i += 1
             continue
-        path = m.group("path").strip("`'\" ")
+        path = m.group("path").split("|", 1)[0].strip("`'\" ")  # "x.html | tester | why" -> plan columns copied in
         j = i + 1
         while j < len(lines) and not lines[j].strip():
             j += 1
@@ -76,10 +76,13 @@ def write_files(root: Path, files: dict[str, str]) -> list[str]:
         if target.is_dir():  # a model named a folder as a file; the folder's contents matter more
             continue
         base = Path(root).resolve()
-        for parent in reversed(target.relative_to(base).parents[:-1]):
-            if (base / parent).is_file():  # a stray file sits where a folder is needed: the folder wins
-                (base / parent).unlink()
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8", newline="\n")
+        try:
+            for parent in reversed(target.relative_to(base).parents[:-1]):
+                if (base / parent).is_file():  # a stray file sits where a folder is needed: the folder wins
+                    (base / parent).unlink()
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8", newline="\n")
+        except OSError:  # a name the OS refuses (e.g. "what?.py" on Windows): skip that file, keep the run going
+            continue
         written.append(target.relative_to(Path(root).resolve()).as_posix())
     return written

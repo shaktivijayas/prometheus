@@ -69,3 +69,14 @@ def test_a_file_that_would_replace_a_folder_is_skipped(tmp_path):
 def test_placeholder_only_blocks_are_not_written(tmp_path):
     from prometheus.forge.fileblocks import write_files
     assert write_files(tmp_path, {"path.ext": "<full file content>\n", "a.py": "x = 1\n"}) == ["a.py"]
+
+
+def test_plan_columns_in_a_file_header_are_dropped(tmp_path):
+    from prometheus.forge.fileblocks import parse_files, write_files
+    reply = "### FILE: index.html | `tester` | HTML file for testing\n```html\n<p></p>\n```\n"
+    assert write_files(tmp_path, parse_files(reply)) == ["index.html"]
+
+
+def test_a_name_windows_refuses_is_skipped_not_fatal(tmp_path):
+    from prometheus.forge.fileblocks import write_files
+    assert write_files(tmp_path, {"what?.py": "x", "a.py": "x = 1\n"}) == ["a.py"]
