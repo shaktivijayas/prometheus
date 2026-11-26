@@ -124,3 +124,12 @@ def test_practice_saves_after_each_build_and_resumes(tmp_path, monkeypatch):
     out = run_practice(["default"], [0], make_llm(), tmp_path, tasks=["wordcount", "json_merge"], resume=True)
     assert out["arms"]["default"]["n"] == 2 and out["created"] == partial["created"]
     assert not (tmp_path / "practice" / "partial.json").exists()
+
+
+def test_default_tuned_arm_uses_tuned_for_small_roles(tmp_path):
+    from prometheus.forge import practice_run
+    from prometheus.forge.plan import default_plan
+    assert "default-tuned" in practice_run.ARMS
+    text = "Build a counter web page: `index.html` shows the number in `#count`."
+    plan, info = practice_run._chooser("default-tuned", tmp_path, make_llm(), 0)(text)
+    assert plan.roles == default_plan(text).roles and set(plan.model.values()) == {"tuned"}

@@ -18,12 +18,13 @@ import numpy as np
 from ..jsonutil import jsonable
 from . import service
 from .llm import LLM
+from .plan import TeamPlan, default_plan
 from .sandbox import check_runs, run_pytest
 from .store import TaskStore
 
 SUITE_DIR = Path(__file__).parent / "practice"
 TRAINING_DIR = Path(__file__).parent / "training"  # Stage C: same format, never overlapping the practice suite
-ARMS = ("creator", "default", "random")
+ARMS = ("creator", "default", "default-tuned", "random")
 
 
 @dataclass
@@ -50,7 +51,15 @@ def hidden_score(project: Path, task: PracticeTask, python: Path, node: str | No
     return {"passed": rep.passed, "total": rep.total, "rate": round(rate, 6), "runs_ok": runs_ok}
 
 
+def _tuned(plan: TeamPlan) -> TeamPlan:
+    """The same team with every small child swapped for the Stage C tuned child."""
+    return TeamPlan(plan.roles, {r: "tuned" if m == "small" else m for r, m in plan.model.items()}, plan.rounds,
+                    plan.debate, dict(plan.temp)).validated()
+
+
 def _chooser(arm: str, home: Path, llm: LLM, seed: int):
+    if arm == "default-tuned":
+        return lambda text: (_tuned(default_plan(text)), {"reason": "default plan on the tuned child"})
     if arm == "creator":
         return service.creator_chooser(home, llm, explore=False, seed=seed)
     return service.make_chooser(arm, seed=seed)
