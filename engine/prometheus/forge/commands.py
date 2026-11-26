@@ -80,6 +80,22 @@ def cmd_practice(args) -> None:
         print(f"  {arm:<8} {st['mean']:.3f} +/- {st['std']:.3f}  (n={st['n']})")
 
 
+def cmd_harvest(args) -> None:
+    from .tuning.harvest import run_harvest
+    try:
+        llm = service.make_llm()
+    except ForgeSetupError as exc:
+        _fail(str(exc))
+    try:
+        out = run_harvest(llm, config.forge_home(), attempts=args.attempts, resume=args.resume,
+                          tasks=args.tasks.split(",") if args.tasks else None,
+                          progress=lambda name, i, r: print(f"  {name} #{i}: hidden tests {r['passed']}/{r['total']}",
+                                                            flush=True))
+    except ValueError as exc:
+        _fail(str(exc))
+    print(f"\n{out['passed']}/{out['attempts']} attempts passed; {out['kept']} training examples so far")
+
+
 def cmd_serve(args) -> None:
     import os
 
@@ -119,6 +135,11 @@ def add_commands(sub) -> None:
     pr.add_argument("--tasks", default=None, help="comma-separated task names (default: all 20)")
     pr.add_argument("--resume", action="store_true", help="skip builds a stopped run already saved")
     pr.set_defaults(func=cmd_practice)
+    hv = sub.add_parser("forge-harvest", help="Stage C: keep the children's passing work as training examples")
+    hv.add_argument("--attempts", type=int, default=3)
+    hv.add_argument("--tasks", default=None, help="comma-separated training task names (default: all 60)")
+    hv.add_argument("--resume", action="store_true", help="skip attempts a stopped run already made")
+    hv.set_defaults(func=cmd_harvest)
     sv = sub.add_parser("serve", help="run the lab dashboard with Forge on 127.0.0.1")
     sv.add_argument("--port", type=int, default=5190)
     sv.add_argument("--build", action="store_true", help="rebuild the dashboard first")
