@@ -66,6 +66,14 @@ def test_a_file_that_would_replace_a_folder_is_skipped(tmp_path):
     assert (tmp_path / "tests" / "test_x.py").is_file()
 
 
+def test_a_file_replaced_by_a_folder_in_the_same_reply_is_not_reported(tmp_path):
+    # a reply names "tests" as a file and then "tests/test_logic.js": the folder wins, so only the real file is written
+    from prometheus.forge.fileblocks import write_files
+    written = write_files(tmp_path, {"tests": "junk", "tests/test_logic.js": "test('x', () => {});\n"})
+    assert written == ["tests/test_logic.js"]
+    assert all((tmp_path / w).is_file() for w in written)
+
+
 def test_placeholder_only_blocks_are_not_written(tmp_path):
     from prometheus.forge.fileblocks import write_files
     assert write_files(tmp_path, {"path.ext": "<full file content>\n", "a.py": "x = 1\n"}) == ["a.py"]

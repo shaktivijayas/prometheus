@@ -80,6 +80,8 @@ def write_files(root: Path, files: dict[str, str]) -> list[str]:
             for parent in reversed(target.relative_to(base).parents[:-1]):
                 if (base / parent).is_file():  # a stray file sits where a folder is needed: the folder wins
                     (base / parent).unlink()
+                    if parent.as_posix() in written:  # it was written earlier in this same reply: it is gone now
+                        written.remove(parent.as_posix())
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8", newline="\n")
         except OSError:  # a name the OS refuses (e.g. "what?.py" on Windows): skip that file, keep the run going
