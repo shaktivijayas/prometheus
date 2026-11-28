@@ -25,8 +25,9 @@ TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down
 
 def encode(tok, messages: list[dict]) -> dict | None:
     """Token ids of the whole chat; labels only on the assistant reply (the prompt is masked with -100)."""
-    prompt = tok.apply_chat_template(messages[:-1], tokenize=True, add_generation_prompt=True)
-    full = tok.apply_chat_template(messages, tokenize=True)
+    # return_dict=False: transformers 5 otherwise returns a BatchEncoding, whose len() is its key count
+    prompt = tok.apply_chat_template(messages[:-1], tokenize=True, add_generation_prompt=True, return_dict=False)
+    full = tok.apply_chat_template(messages, tokenize=True, return_dict=False)
     if full[:len(prompt)] != prompt or len(full) > MAX_TOKENS or len(full) <= len(prompt):
         return None
     return {"input_ids": full, "attention_mask": [1] * len(full), "labels": [-100] * len(prompt) + full[len(prompt):]}
@@ -46,7 +47,7 @@ def main() -> None:
     tok = AutoTokenizer.from_pretrained(args.base)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
-    rows = [json.loads(line) for line in Path(args.data).read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = [json.loads(line) for line in Path(args.data).read_text(encoding="utf-8-sig").splitlines() if line.strip()]
     encoded = [e for e in (encode(tok, r["messages"]) for r in rows) if e is not None]
     random.Random(0).shuffle(encoded)
     n_eval = max(1, len(encoded) // 10)
@@ -66,7 +67,7 @@ def main() -> None:
     targs = TrainingArguments(
         output_dir=str(out / "ckpt"), per_device_train_batch_size=1, per_device_eval_batch_size=1,
         gradient_accumulation_steps=8, num_train_epochs=2, max_steps=args.max_steps, learning_rate=2e-4,
-        lr_scheduler_type="cosine", warmup_ratio=0.03, logging_steps=10, save_steps=50, save_total_limit=2,
+        lr_scheduler_type="cosine", warmup_steps=0.03, logging_steps=10, save_steps=50, save_total_limit=2,
         eval_strategy="epoch", bf16=bf16, fp16=not bf16, gradient_checkpointing=True, optim="paged_adamw_8bit",
         report_to=[], remove_unused_columns=False, seed=0)
     trainer = Trainer(model=model, args=targs, train_dataset=train_set, eval_dataset=eval_set,
