@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from prometheus.forge import config
-from prometheus.forge.llm import FakeLLM, ForgeSetupError, OllamaClient
+from prometheus.forge.llm import FakeLLM, ForgeSetupError, OllamaClient, RepeatLimitError
 
 
 def _free_port() -> int:
@@ -51,6 +51,35 @@ def test_ollama_complete_sends_chat_request(monkeypatch):
     assert p["stream"] is False and p["model"] == "m"
     assert p["messages"][0] == {"role": "system", "content": "be brief"}
     assert p["options"]["temperature"] == 0.2 and p["options"]["num_predict"] == 50
+
+
+def test_ollama_complete_retries_with_repeat_penalty_after_repeat_abort(monkeypatch):
+    client = OllamaClient(timeout=2)
+    sent = []
+
+    def fake_post(path, payload):
+        sent.append(payload["options"])
+        if len(sent) == 1:
+            raise RepeatLimitError("prediction aborted, token repeat limit reached")
+        return {"message": {"content": "fixed"}}
+
+    monkeypatch.setattr(client, "_post", fake_post)
+    assert client.complete("s", [{"role": "user", "content": "hi"}], model="m", temperature=0.2) == "fixed"
+    assert "repeat_penalty" not in sent[0] and sent[1]["repeat_penalty"] > 1
+
+
+def test_ollama_complete_returns_empty_reply_when_model_keeps_looping(monkeypatch):
+    client = OllamaClient(timeout=2)
+
+    def fake_post(path, payload):
+        raise RepeatLimitError("prediction aborted, token repeat limit reached")
+
+    monkeypatch.setattr(client, "_post", fake_post)
+    assert client.complete("s", [{"role": "user", "content": "hi"}], model="m", temperature=0.2) == ""
+
+
+def test_repeat_limit_http_500_is_its_own_error():
+    assert issubclass(RepeatLimitError, ForgeSetupError)
 
 
 def test_fake_llm_embed_deterministic():

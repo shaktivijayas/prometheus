@@ -15,6 +15,14 @@ class ForgeSetupError(Exception):
     """Something local is missing; the message says exactly how to fix it, in one line."""
 
 
+class RepeatLimitError(ForgeSetupError):
+    """Ollama aborted a reply because the model got stuck repeating itself: a bad reply, not a broken setup."""
+
+
+# a retry after a repeat abort: penalise repeats so the model leaves the loop
+REPEAT_RETRY = {"repeat_penalty": 1.15, "repeat_last_n": 256}
+
+
 class LLM(Protocol):
     def complete(self, system: str, messages: list[dict], model: str, temperature: float,
                  max_tokens: int = 2048) -> str: ...
@@ -40,6 +48,8 @@ class OllamaClient:
             if e.code == 404 and "not found" in body:
                 model = (payload or {}).get("model", "<model>")
                 raise ForgeSetupError(f"model {model} is not installed: run `ollama pull {model}`") from None
+            if "repeat limit" in body:
+                raise RepeatLimitError(f"Ollama aborted a looping reply: {body}") from None
             raise ForgeSetupError(f"Ollama returned HTTP {e.code}: {body}") from None
         except (urllib.error.URLError, ConnectionError, TimeoutError, OSError) as e:
             raise ForgeSetupError(f"cannot reach Ollama at {self.base_url} ({e}); start it: `ollama serve`") from None
@@ -65,12 +75,18 @@ class OllamaClient:
 
     def complete(self, system: str, messages: list[dict], model: str, temperature: float,
                  max_tokens: int = 2048) -> str:
-        res = self._post("/api/chat", {
-            "model": model, "stream": False,
-            "messages": [{"role": "system", "content": system}, *messages],
-            "options": {"temperature": temperature, "num_predict": max_tokens, "num_ctx": 8192},
-        })
-        return res.get("message", {}).get("content", "")
+        options = {"temperature": temperature, "num_predict": max_tokens, "num_ctx": 8192}
+        for extra in ({}, REPEAT_RETRY):
+            try:
+                res = self._post("/api/chat", {
+                    "model": model, "stream": False,
+                    "messages": [{"role": "system", "content": system}, *messages],
+                    "options": {**options, **extra},
+                })
+                return res.get("message", {}).get("content", "")
+            except RepeatLimitError:
+                continue
+        return ""  # looped twice: an empty reply, so this step fails like any other bad answer
 
     def embed(self, text: str, model: str) -> np.ndarray:
         res = self._post("/api/embed", {"model": model, "input": text})
