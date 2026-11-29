@@ -89,8 +89,40 @@ Ollama is MIT. Qwen2.5-Coder 1.5B and 7B Instruct are Apache-2.0, and so is nomi
 
 ## First live results
 
-RESULTS_PLACEHOLDER
+Practice suite (20 tasks, 5 kinds, hidden tests), seed 0, 2026-11-26. Hidden-test pass rate, mean ± std over tasks:
+
+| Arm | Pass rate |
+|---|---|
+| creator | 0.508 ± 0.389 (n=20) |
+| default | 0.575 ± 0.363 (n=20) |
+| random | 0.533 ± 0.433 (n=20) |
+
+With one seed and spreads this wide, the three arms are not distinguishable yet.
+
+## Stage C results (2026-11-29)
+
+**Training data.** 471 examples, all harvested from the separate 60-task training set (none from real tasks yet), kept only from attempts whose hidden tests passed. By role: tester 134, integrator 109, reviewer 83, planner 78, frontend 41, backend 22, architect 4. By writer: 325 from the 7B model, 146 from the 1.5B model. 352 fit the 2048-token cap (317 train, 35 eval).
+
+**Tuning.** QLoRA (r=16) on Qwen2.5-Coder-1.5B-Instruct, 2 epochs, 80 steps, about 31 minutes on the 4 GB RTX 3050. Eval loss 0.173 after epoch 1 and 0.177 after epoch 2, while train loss fell to 0.07: epoch 2 mostly memorised. Registered as `forge-coder:1.5b-t1` (GGUF Q8_0).
+
+**Measurement.** Practice suite, arms `default` (every role on the base 1.5B) and `default-tuned` (every role on the tuned 1.5B), seeds 0 and 1, 40 builds per arm.
+
+| Kind | default | default-tuned |
+|---|---|---|
+| script | 0.563 ± 0.363 | 0.688 ± 0.428 |
+| backend | 0.000 ± 0.000 | 0.250 ± 0.250 |
+| ai | 0.438 ± 0.390 | 0.188 ± 0.242 |
+| web | 0.750 ± 0.250 | 0.625 ± 0.217 |
+| app | 0.875 ± 0.217 | 0.875 ± 0.217 |
+| **all** | **0.525 ± 0.413** (n=40) | **0.525 ± 0.386** (n=40) |
+
+Per-seed means: default 0.533 / 0.517, default-tuned 0.500 / 0.550. Task by task (mean over seeds), the tuned team was better on 5 tasks, worse on 4 and the same on 11. The biggest moves were `kmeans_helper` 1.0 → 0.0 (both seeds), and `todo_api` and `url_shortener` 0.0 → 0.5.
+
+**Verdict: no gain in pass rate.** The gap is 0.000, well inside the spread across seeds and tasks. The per-kind differences rest on 8 builds each and are not evidence either way. So the default team stays on `small`, as the design requires.
+
+**One real difference: speed.** The tuned team finished a build in 24.9 s on average against 61.6 s, about 2.5× faster in every kind. That happened even though the tuned GGUF is Q8_0 and the base is Q4_K_M, so it is slower per token. The likely cause is shorter, more to-the-point replies, but that is not measured yet. It also ran more projects without errors (37 of 40 against 34 of 40).
+
 
 ## What's next
 
-- **Stage C:** the Creator fine-tunes the children (LoRA on the 1.5B model) on their own successful work, then measures them on the practice suite against the un-tuned children.
+- **Stage C, round 2:** more harvested examples and real tasks, 1 epoch instead of 2, and a check of why `kmeans_helper` regressed. Then let the Creator pick `tuned` per role from outcomes, since it is equally good and much faster.
