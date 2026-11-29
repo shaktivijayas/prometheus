@@ -96,6 +96,24 @@ def cmd_harvest(args) -> None:
     print(f"\n{out['passed']}/{out['attempts']} attempts passed; {out['kept']} training examples so far")
 
 
+def cmd_compare(args) -> None:
+    from .compare import load_rows, paired_verdict
+    d = config.forge_home() / "practice"
+    paths = [Path(x) if Path(x).is_absolute() else d / x for x in args.runs.split(",")]
+    try:
+        v = paired_verdict(load_rows(paths), args.base, args.tuned)
+    except (ValueError, OSError, KeyError) as exc:
+        _fail(str(exc))
+    print(f"{args.tuned} vs {args.base} over {v['n_tasks']} tasks (each averaged over its seeds)")
+    print(f"  mean paired difference {v['mean_diff']:+.3f}, 95% interval [{v['ci_low']:+.3f}, {v['ci_high']:+.3f}]")
+    for kind, (b, t) in v["per_kind"].items():
+        print(f"  {kind:<8} {b:.3f} -> {t:.3f}")
+    moved = {k: d for k, d in v["per_task"].items() if abs(d) > 1e-9}
+    if moved:
+        print("  moved: " + ", ".join(f"{k} {d:+.2f}" for k, d in sorted(moved.items(), key=lambda x: -x[1])))
+    print(f"verdict: {v['verdict'].upper()} (clear gain needs mean >= +0.10 and the interval above 0)")
+
+
 def cmd_tune_setup(args) -> None:
     from .tuning import setup_env
     home = config.forge_home()
@@ -168,6 +186,12 @@ def add_commands(sub) -> None:
     hv.add_argument("--tasks", default=None, help="comma-separated training task names (default: all 60)")
     hv.add_argument("--resume", action="store_true", help="skip attempts a stopped run already made")
     hv.set_defaults(func=cmd_harvest)
+    cp = sub.add_parser("forge-compare", help="Stage C: the clear-gain test, tuned team vs base team")
+    cp.add_argument("--base", default="default")
+    cp.add_argument("--tuned", default="default-tuned")
+    cp.add_argument("--runs", default="latest.json",
+                    help="comma-separated practice result files (in forge_home/practice unless absolute); later wins")
+    cp.set_defaults(func=cmd_compare)
     sub.add_parser("forge-tune-setup", help="Stage C: training venv, base weights and GGUF converter on D:"
                    ).set_defaults(func=cmd_tune_setup)
     tn = sub.add_parser("forge-tune", help="Stage C: fine-tune the 1.5B child on passing work, register it in Ollama")
