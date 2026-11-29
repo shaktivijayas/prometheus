@@ -133,3 +133,12 @@ def test_default_tuned_arm_uses_tuned_for_small_roles(tmp_path):
     text = "Build a counter web page: `index.html` shows the number in `#count`."
     plan, info = practice_run._chooser("default-tuned", tmp_path, make_llm(), 0)(text)
     assert plan.roles == default_plan(text).roles and set(plan.model.values()) == {"tuned"}
+
+
+def test_default_large_arm_uses_large_for_every_role(tmp_path):
+    from prometheus.forge import practice_run
+    from prometheus.forge.plan import default_plan
+    assert "default-large" in practice_run.ARMS
+    text = "Write a Python CLI `wordcount.py` that counts words."
+    plan, info = practice_run._chooser("default-large", tmp_path, make_llm(), 0)(text)
+    assert plan.roles == default_plan(text).roles and set(plan.model.values()) == {"large"}

@@ -24,7 +24,7 @@ from .store import TaskStore
 
 SUITE_DIR = Path(__file__).parent / "practice"
 TRAINING_DIR = Path(__file__).parent / "training"  # Stage C: same format, never overlapping the practice suite
-ARMS = ("creator", "default", "default-tuned", "random")
+ARMS = ("creator", "default", "default-tuned", "default-large", "random")
 
 
 @dataclass
@@ -57,7 +57,15 @@ def _tuned(plan: TeamPlan) -> TeamPlan:
                     plan.debate, dict(plan.temp)).validated()
 
 
+def _large(plan: TeamPlan) -> TeamPlan:
+    """The same team with every role on the 7B model: the ceiling that distilling into the 1.5B child aims at."""
+    return TeamPlan(plan.roles, {r: "large" for r in plan.model}, plan.rounds, plan.debate,
+                    dict(plan.temp)).validated()
+
+
 def _chooser(arm: str, home: Path, llm: LLM, seed: int):
+    if arm == "default-large":
+        return lambda text: (_large(default_plan(text)), {"reason": "default plan on the 7B model"})
     if arm == "default-tuned":
         return lambda text: (_tuned(default_plan(text)), {"reason": "default plan on the tuned child"})
     if arm == "creator":
