@@ -147,3 +147,53 @@ def test_old_tasks_without_calls_are_skipped(tmp_path):
     store = TaskStore(tmp_path)
     _real(store, 2, 2, 1, with_calls=False)
     assert examples.from_real_tasks(store) == []
+
+
+# ----- round 2: teacher and self modes -------------------------------------
+from prometheus.forge.plan import default_plan
+from prometheus.forge.tuning import harvest as hv
+
+SLUG_TEXT = "Write `slug.py` with slugify(text) for URLs."
+
+
+def test_teacher_plan_is_default_on_large_at_attempt_temperature():
+    for i in range(3):
+        p = hv.teacher_plan(SLUG_TEXT, i)
+        assert set(p.model.values()) == {"large"}
+        assert set(p.temp.values()) == {i}
+        assert p.roles == default_plan(SLUG_TEXT).roles
+
+
+def test_self_plan_is_default_on_tuned_with_seeded_temps():
+    plans = [hv.self_plan(SLUG_TEXT, "slugify", i, 2) for i in range(8)]
+    assert all(set(p.model.values()) == {"tuned"} for p in plans)
+    assert hv.self_plan(SLUG_TEXT, "slugify", 3, 2).temp == plans[3].temp
+    assert len({tuple(sorted(p.temp.items())) for p in plans}) > 1
+
+
+def test_self_harvest_stops_task_after_three_passes(tmp_path, monkeypatch):
+    real, calls = service.run_task, []
+    monkeypatch.setattr(service, "run_task", lambda *a, **k: calls.append(1) or real(*a, **k))
+    out = run_harvest(slug_llm(), tmp_path, attempts=8, tasks=["slugify"], mode="self")
+    assert len(calls) == hv.SELF_KEEP == 3 and out["passed"] == 3
+
+
+def test_self_harvest_without_rounds_uses_r0_state_and_tags(tmp_path):
+    run_harvest(slug_llm(), tmp_path, attempts=1, tasks=["slugify"], mode="self")
+    assert (tmp_path / "tuning" / "harvest-self-r0.json").exists()
+    assert {e["source"] for e in _examples(tmp_path)} == {"self:r0:slugify:0"}
+
+
+def test_teacher_resume_skips_saved_attempts(tmp_path, monkeypatch):
+    run_harvest(slug_llm(), tmp_path, attempts=2, tasks=["slugify"], mode="teacher")
+    assert (tmp_path / "tuning" / "harvest-teacher.json").exists()
+    assert {e["source"] for e in _examples(tmp_path)} == {"teacher:slugify:0", "teacher:slugify:1"}
+    calls = []
+    monkeypatch.setattr(service, "run_task", lambda *a, **k: calls.append(1))
+    run_harvest(slug_llm(), tmp_path, attempts=2, tasks=["slugify"], mode="teacher", resume=True)
+    assert calls == []
+
+
+def test_teacher_mode_gets_no_extra_attempt(tmp_path):
+    out = run_harvest(slug_llm(good=False), tmp_path, attempts=2, tasks=["slugify"], mode="teacher")
+    assert out["attempts"] == 2

@@ -87,7 +87,7 @@ def cmd_harvest(args) -> None:
     except ForgeSetupError as exc:
         _fail(str(exc))
     try:
-        out = run_harvest(llm, config.forge_home(), attempts=args.attempts, resume=args.resume,
+        out = run_harvest(llm, config.forge_home(), attempts=args.attempts, resume=args.resume, mode=args.mode,
                           tasks=args.tasks.split(",") if args.tasks else None,
                           progress=lambda name, i, r: print(f"  {name} #{i}: hidden tests {r['passed']}/{r['total']}",
                                                             flush=True))
@@ -161,7 +161,9 @@ def add_commands(sub) -> None:
     pr.add_argument("--resume", action="store_true", help="skip builds a stopped run already saved")
     pr.set_defaults(func=cmd_practice)
     hv = sub.add_parser("forge-harvest", help="Stage C: keep the children's passing work as training examples")
-    hv.add_argument("--attempts", type=int, default=3)
+    hv.add_argument("--mode", choices=["mixed", "teacher", "self"], default="mixed",
+                    help="mixed: small, 7B and random teams; teacher: the default team on 7B; self: on the tuned child")
+    hv.add_argument("--attempts", type=int, default=None, help="per task (default: 3, or 8 in self mode)")
     hv.add_argument("--tasks", default=None, help="comma-separated training task names (default: all 60)")
     hv.add_argument("--resume", action="store_true", help="skip attempts a stopped run already made")
     hv.set_defaults(func=cmd_harvest)
