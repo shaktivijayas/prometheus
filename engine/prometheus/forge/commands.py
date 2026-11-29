@@ -114,7 +114,8 @@ def cmd_tune(args) -> None:
     problems = setup_env.check(home)
     if problems:
         _fail("training environment not ready (run prometheus forge-tune-setup):\n  " + "\n  ".join(problems))
-    out = run_tune(home, TaskStore(home), resume=args.resume, min_new=args.min_new, say=lambda s: print(s, flush=True))
+    out = run_tune(home, TaskStore(home), resume=args.resume, min_new=args.min_new, max_tokens=args.max_tokens,
+                   say=lambda s: print(s, flush=True))
     if out["status"] != "done":
         print(f"{out['status']}: {out['new']} new of {out['total']} (need {out['min_new']})")
         return
@@ -172,6 +173,7 @@ def add_commands(sub) -> None:
     tn = sub.add_parser("forge-tune", help="Stage C: fine-tune the 1.5B child on passing work, register it in Ollama")
     tn.add_argument("--resume", action="store_true", help="continue training from the last checkpoint")
     tn.add_argument("--min-new", type=int, default=50, help="examples not used in the previous round")
+    tn.add_argument("--max-tokens", type=int, default=None, help="longest example trained on (default: the trainer's)")
     tn.set_defaults(func=cmd_tune)
     sv = sub.add_parser("serve", help="run the lab dashboard with Forge on 127.0.0.1")
     sv.add_argument("--port", type=int, default=5190)

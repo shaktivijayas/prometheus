@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import argparse
 import gc
+import importlib.util
 import json
-import random
 from pathlib import Path
 
 import torch
@@ -23,6 +23,10 @@ from transformers import (AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfi
 # with the chunked loss a 2048-token step peaks ~2.8 GB on the 4 GB GPU; 4096 does not fit
 MAX_TOKENS = 2048
 LOSS_CHUNK = 256
+# the eval split (whole tasks held out) lives next to this file; loaded by path, as this venv has no prometheus
+_spec = importlib.util.spec_from_file_location("forge_split", Path(__file__).with_name("split.py"))
+split = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(split)
 TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
 
 
@@ -69,6 +73,7 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--max-steps", type=int, default=-1)
+    ap.add_argument("--epochs", type=float, default=1)
     ap.add_argument("--max-tokens", type=int, default=MAX_TOKENS)
     ap.add_argument("--vram-fraction", type=float, default=0.9)
     args = ap.parse_args()
@@ -82,10 +87,11 @@ def main() -> None:
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
     rows = [json.loads(line) for line in Path(args.data).read_text(encoding="utf-8-sig").splitlines() if line.strip()]
-    encoded = [e for e in (encode(tok, r["messages"], args.max_tokens) for r in rows) if e is not None]
-    random.Random(0).shuffle(encoded)
-    n_eval = max(1, len(encoded) // 10)
-    eval_set, train_set = Dataset.from_list(encoded[:n_eval]), Dataset.from_list(encoded[n_eval:])
+    kept = [(r, e) for r, e in ((r, encode(tok, r["messages"], args.max_tokens)) for r in rows) if e is not None]
+    train_rows, eval_rows = split.split_by_task([dict(r, _enc=e) for r, e in kept], 0.1, seed=0)
+    encoded = [r["_enc"] for r in train_rows + eval_rows]
+    train_set = Dataset.from_list([r["_enc"] for r in train_rows]).shuffle(seed=0)
+    eval_set = Dataset.from_list([r["_enc"] for r in eval_rows])
     print(f"{len(rows)} examples, {len(encoded)} usable (<= {args.max_tokens} tokens): {len(train_set)} train, "
           f"{len(eval_set)} eval", flush=True)
 
@@ -100,7 +106,7 @@ def main() -> None:
                                              task_type="CAUSAL_LM"))
     targs = TrainingArguments(
         output_dir=str(out / "ckpt"), per_device_train_batch_size=1, per_device_eval_batch_size=1,
-        gradient_accumulation_steps=8, num_train_epochs=2, max_steps=args.max_steps, learning_rate=2e-4,
+        gradient_accumulation_steps=8, num_train_epochs=args.epochs, max_steps=args.max_steps, learning_rate=2e-4,
         lr_scheduler_type="cosine", warmup_steps=0.03, logging_steps=10, save_steps=50, save_total_limit=2,
         eval_strategy="epoch", bf16=bf16, fp16=not bf16, gradient_checkpointing=True, optim="paged_adamw_8bit",
         report_to=[], remove_unused_columns=False, prediction_loss_only=True, seed=0)

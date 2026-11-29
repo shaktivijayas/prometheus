@@ -71,3 +71,43 @@ def test_run_tune_runs_steps_in_order(tmp_path):
     assert out["status"] == "done" and rounds.latest(tmp_path)["tag"] == "forge-coder:1.5b-t1"
     assert rounds.latest(tmp_path)["eval_loss"] == 0.42 and rounds.latest(tmp_path)["examples"] == 4
     assert (tmp_path / "tuning" / "round1" / "Modelfile").read_text(encoding="utf-8").startswith("FROM ")
+
+
+def test_build_dataset_drops_no_issues_reviews(tmp_path):
+    calls = [{"role": "reviewer", "kind": "review", "model": "m", "system": "s", "user": "u1", "reply": "NO ISSUES"},
+             {"role": "planner", "kind": "plan", "model": "m", "system": "s", "user": "u2", "reply": "## Plan"}]
+    examples.append(Path(tmp_path) / "tuning" / "examples.jsonl", examples.from_calls(calls, "teacher:t:0"))
+    path, total, new = tune.build_dataset(tmp_path, TaskStore(tmp_path))
+    roles = [json.loads(line)["role"] for line in path.read_text(encoding="utf-8").splitlines()]
+    assert roles == ["planner"] and total == 1
+
+
+OLLAMA_PS = ("NAME                   ID              SIZE      PROCESSOR    UNTIL\n"
+             "forge-coder:1.5b-t1    835341ad08a9    2.1 GB    100% GPU     4 minutes from now\n")
+
+
+def test_free_gpu_stops_listed_models_and_ignores_errors():
+    seen = []
+    tune.free_gpu(lambda cmd, env, capture=False: seen.append(cmd) or (OLLAMA_PS if capture else ""), {})
+    assert ["ollama", "stop", "forge-coder:1.5b-t1"] in seen
+
+    def broken(cmd, env, capture=False):
+        raise OSError("ollama not running")
+    tune.free_gpu(broken, {})  # must not raise
+
+
+def test_run_tune_passes_max_tokens_and_frees_gpu_first(tmp_path):
+    _harvested(tmp_path, 4)
+    seen = []
+
+    def runner(cmd, env, capture=False):
+        seen.append(" ".join(map(str, cmd)))
+        if "train_lora.py" in seen[-1]:
+            (tmp_path / "tuning" / "round1" / "metrics.json").write_text(json.dumps({"eval_loss": 0.4}))
+        if cmd[:2] == ["ollama", "ps"]:
+            return OLLAMA_PS
+        return BASE_MODELFILE if capture else ""
+    tune.run_tune(tmp_path, TaskStore(tmp_path), min_new=1, runner=runner, max_tokens=3072)
+    train = next(i for i, c in enumerate(seen) if "train_lora.py" in c)
+    assert "--max-tokens 3072" in seen[train]
+    assert any(c.startswith("ollama stop") for c in seen[:train])
