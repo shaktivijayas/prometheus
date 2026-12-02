@@ -124,11 +124,13 @@ def strip_placeholder(path: str) -> str:
 
 
 def pytest_name(path: str) -> str:
-    """tests/tipcalc.py -> tests/test_tipcalc.py, so pytest collects it. Other files are left alone."""
+    """tests/tipcalc.py -> tests/test_tipcalc.py, so pytest collects it. Other files are left alone.
+    The name must also be importable: tests/test_index.html.py -> tests/test_index_html.py."""
     p = path.replace("\\", "/")
     folder, _, name = p.rpartition("/")
     if folder != "tests" or not name.endswith(".py") or name in ("conftest.py", "__init__.py"):
         return p
-    if name.startswith("test_") or name.endswith("_test.py"):
-        return p
-    return f"{folder}/test_{name}"
+    stem = re.sub(r"\W", "_", name[:-3])
+    if not (stem.startswith("test_") or stem.endswith("_test")):
+        stem = f"test_{stem}"
+    return f"{folder}/{stem}.py"

@@ -23,6 +23,26 @@ def test_pytest_name_makes_test_files_collectable():
         assert pytest_name(keep) == keep
 
 
+def test_pytest_name_drops_extra_dots_pytest_cannot_import():
+    from prometheus.forge.roles import pytest_name
+    assert pytest_name("tests/test_index.html.py") == "tests/test_index_html.py"
+    assert pytest_name("tests/logic.js.py") == "tests/test_logic_js.py"
+    assert pytest_name("tests/logic.test.py") == "tests/logic_test.py"  # pytest collects *_test.py too
+    assert pytest_name("tests/test_my-app.py") == "tests/test_my_app.py"
+
+
+def test_dotted_test_file_name_is_collected_and_run(tmp_path):
+    import subprocess
+    import sys
+    from prometheus.forge.roles import pytest_name
+    f = tmp_path / pytest_name("tests/test_index.html.py")
+    f.parent.mkdir()
+    f.write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(f.parent)], cwd=tmp_path,
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0 and "1 passed" in r.stdout, r.stdout + r.stderr
+
+
 def test_placeholder_folders_copied_from_the_format_example_are_dropped():
     from prometheus.forge.roles import strip_placeholder
     assert strip_placeholder("relative/path/to/index.html") == "index.html"
