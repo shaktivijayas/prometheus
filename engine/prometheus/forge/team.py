@@ -22,6 +22,16 @@ CONTEXT_CHARS = 12000
 # array-only code), which hides the bug from their own tests while the hidden tests call with plain lists.
 PLAIN_INPUTS = ("Call the functions with plain Python values (lists, dicts, numbers, strings) as the task describes, "
                 "even if the code above uses numpy. Never wrap test inputs in np.array.")
+# Repeated at the end of every write/fix message to a Python coder: tuned children wrote numpy code that assumed
+# array input (points.shape) and crashed on the plain lists callers and hidden tests pass.
+ACCEPT_PLAIN = ("Functions must accept plain Python values: callers pass lists, not numpy arrays. If you use numpy, "
+                "convert inputs first (points = np.asarray(points, dtype=float)) and return plain Python values "
+                "(.tolist(), int(), float()).")
+PY_CODERS = ("backend", "integrator", "architect")
+
+
+def _coder_note(role: str) -> str:
+    return f"{ACCEPT_PLAIN}\n" if role in PY_CODERS else ""
 
 
 @dataclass
@@ -163,7 +173,7 @@ class _Team:
             jobs["integrator"] = []
         for role, paths in jobs.items():
             want = ("Write these files: " + ", ".join(paths)) if paths else "Write all the files the project needs."
-            reply = self.ask(role, "write", f"{self.board.context(CONTEXT_CHARS)}\n\n{want}")
+            reply = self.ask(role, "write", f"{self.board.context(CONTEXT_CHARS)}\n\n{_coder_note(role)}{want}")
             written = self.write(role, reply)
             self.log(0, role, "write", reply, files=written)
         reply = self.ask("tester", "tests", f"{self.board.context(CONTEXT_CHARS)}\n\n{PLAIN_INPUTS}\nWrite the tests.")
@@ -202,7 +212,7 @@ class _Team:
                 by_owner[owner].append(f"- {f or '(project)'}: {text}")
         for role, lines in by_owner.items():
             reply = self.ask(role, "fix", f"{self.board.context(CONTEXT_CHARS)}\n\nISSUES TO FIX:\n" + "\n".join(lines)
-                             + "\n\nReturn the complete corrected files.")
+                             + f"\n\n{_coder_note(role)}Return the complete corrected files.")
             self.log(round_, role, "fix", reply, files=self.write(role, reply))
 
     def finish(self) -> tuple[RunCheck, TestReport]:

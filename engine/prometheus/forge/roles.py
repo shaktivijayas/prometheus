@@ -32,7 +32,8 @@ ROLE_PROMPTS = {
     "backend": (
         "You are the backend developer: Python logic, data handling and APIs (FastAPI for web APIs, "
         "scikit-learn/numpy for machine learning). Use the exact file, function and endpoint names the task asks "
-        "for. " + FILE_FORMAT),
+        "for. Functions take plain Python lists and numbers; with numpy, convert inputs first with np.asarray and "
+        "return plain Python values. " + FILE_FORMAT),
     "tester": (
         "You are the tester. Write pytest tests under tests/ that check what the task asks for, through the "
         "project's public functions or endpoints. Import project modules by file name (the project folder is on "

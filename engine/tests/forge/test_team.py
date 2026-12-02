@@ -2,7 +2,8 @@ import sys
 from pathlib import Path
 
 from prometheus.forge.llm import FakeLLM
-from prometheus.forge.plan import DEFAULT_PLAN, TeamPlan
+from prometheus.forge.plan import DEFAULT_PLAN, WEB_PLAN, TeamPlan
+from prometheus.forge.roles import system_prompt
 from prometheus.forge.team import run_team
 
 PY = Path(sys.executable)
@@ -162,6 +163,39 @@ def test_tester_is_reminded_of_plain_inputs_last(tmp_path):
     assert seen and seen[0].rstrip().endswith("Write the tests.")
     tail = seen[0][-400:]
     assert "plain Python" in tail and "np.array" in tail
+
+
+def test_python_coders_are_reminded_to_accept_plain_inputs_on_write_and_fix(tmp_path):
+    # Tuned children wrote numpy code that assumed array input (points.shape) and crashed on the plain lists
+    # the hidden tests pass; the coder is told to convert with np.asarray, at the end of each write/fix message.
+    seen = []
+    base = make_llm(buggy_first=True, review_issue=True)
+
+    def script(system, messages):
+        role, kind = role_of(system), kind_of(messages)
+        if kind in ("write", "fix"):
+            seen.append((role, kind, messages[-1]["content"][-500:]))
+        return base.script(system, messages)
+
+    run_team("add two numbers", DEFAULT_PLAN, FakeLLM(script), tmp_path, PY, node=None)
+    backend = [(k, tail) for r, k, tail in seen if r == "backend"]
+    assert {k for k, _ in backend} == {"write", "fix"}
+    assert all("np.asarray" in tail and "plain Python" in tail for _, tail in backend)
+    assert "np.asarray" in system_prompt("backend")
+
+
+def test_frontend_is_not_given_the_numpy_reminder(tmp_path):
+    seen = []
+    plan = "## Plan\n- page\n## Files\n- logic.js | frontend | logic\n- tests/test_calc.py | tester | tests\n"
+    base = make_llm(extra={("planner", "plan"): plan})
+
+    def script(system, messages):
+        if role_of(system) == "frontend":
+            seen.append(messages[-1]["content"])
+        return base.script(system, messages)
+
+    run_team("a page", WEB_PLAN, FakeLLM(script), tmp_path, PY, node=None)
+    assert seen and not any("np.asarray" in m for m in seen)
 
 
 def test_tester_is_asked_again_when_pytest_finds_no_tests(tmp_path):
