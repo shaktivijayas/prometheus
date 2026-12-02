@@ -75,7 +75,8 @@ def test_hidden_tests_pass_on_reference_solution(name, tmp_path):
 def test_page_checks_match_the_node_script():
     import ast
     import re
-    for t in load_suite():
+    from prometheus.forge.practice_run import TRAINING_DIR
+    for t in load_suite() + load_suite(TRAINING_DIR):
         mjs = t.hidden_dir / "logic_check.mjs"
         if not mjs.exists():
             continue
