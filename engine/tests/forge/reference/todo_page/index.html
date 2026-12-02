@@ -1,0 +1,22 @@
+<!doctype html>
+<html><body>
+<input id="new"><button id="add">Add</button><ul id="list"></ul>
+<script type="module">
+import { addItem, removeItem } from "./logic.js";
+let items = [];
+const show = () => {
+  const ul = document.getElementById("list");
+  ul.innerHTML = "";
+  items.forEach((it, i) => {
+    const li = document.createElement("li");
+    li.textContent = it.text;
+    li.onclick = () => { items = removeItem(items, i); show(); };
+    ul.appendChild(li);
+  });
+};
+document.getElementById("add").onclick = () => {
+  items = addItem(items, document.getElementById("new").value);
+  show();
+};
+</script>
+</body></html>

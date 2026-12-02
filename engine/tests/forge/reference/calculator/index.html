@@ -1,0 +1,15 @@
+<!doctype html>
+<html><body>
+<div id="display"></div>
+<div id="keys"></div>
+<script type="module">
+import { evaluate } from "./logic.js";
+const display = document.getElementById("display");
+for (const k of "789/456*123-0.=+") {
+  const b = document.createElement("button");
+  b.textContent = k;
+  b.onclick = () => { display.textContent = k === "=" ? String(evaluate(display.textContent)) : display.textContent + k; };
+  document.getElementById("keys").appendChild(b);
+}
+</script>
+</body></html>

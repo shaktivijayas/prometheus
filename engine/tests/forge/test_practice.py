@@ -60,18 +60,30 @@ def test_every_task_states_its_interface():
             assert needle in t.text, (t.name, needle)
 
 
-@pytest.mark.parametrize("name", ["wordcount", "temp_convert", "chatbot_wrapper", "counter_page", "pomodoro"])
+@pytest.mark.parametrize("name", list(INTERFACES))
 def test_hidden_tests_pass_on_reference_solution(name, tmp_path):
-    if name == "temp_convert":
-        pytest.importorskip("fastapi")
-        pytest.importorskip("httpx")
-    if name in ("counter_page", "pomodoro") and NODE is None:
-        pytest.skip("node not installed")
+    """Every hidden test can be passed: a plain solution that follows the task text passes all of them."""
+    from tests.forge.test_training_suite import PY as RUN_PY, _skip_without_tools
     task = next(t for t in load_suite() if t.name == name)
+    _skip_without_tools(task)
     project = tmp_path / "project"
     shutil.copytree(REFERENCE / name, project)
-    res = hidden_score(project, task, PY, NODE)
-    assert res["total"] > 0 and res["rate"] == 1.0, res
+    res = hidden_score(project, task, RUN_PY, NODE)
+    assert res["total"] >= 4 and res["rate"] == 1.0, res
+
+
+def test_page_checks_match_the_node_script():
+    import ast
+    import re
+    for t in load_suite():
+        mjs = t.hidden_dir / "logic_check.mjs"
+        if not mjs.exists():
+            continue
+        tree = ast.parse((t.hidden_dir / "test_hidden.py").read_text(encoding="utf-8"))
+        checks = next(ast.literal_eval(n.value) for n in tree.body
+                      if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "CHECKS")
+        names = re.findall(r"^  (\w+): \(m\) =>", mjs.read_text(encoding="utf-8"), re.M)
+        assert checks == names, t.name
 
 
 def test_hidden_tests_fail_on_empty_project(tmp_path):

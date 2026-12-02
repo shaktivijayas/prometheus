@@ -1,0 +1,14 @@
+<!doctype html>
+<html><body>
+<input id="value" type="number" value="1">
+<select id="from"><option>m</option><option>km</option><option>mi</option></select>
+<select id="to"><option>m</option><option>km</option><option>mi</option></select>
+<div id="result"></div>
+<script type="module">
+import { convert } from "./logic.js";
+const $ = (id) => document.getElementById(id);
+const show = () => { $("result").textContent = convert(Number($("value").value), $("from").value, $("to").value); };
+for (const id of ["value", "from", "to"]) $(id).oninput = show;
+show();
+</script>
+</body></html>

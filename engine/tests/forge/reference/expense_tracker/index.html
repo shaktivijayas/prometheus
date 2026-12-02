@@ -1,0 +1,16 @@
+<!doctype html>
+<html><body>
+<input id="amount" type="number"><input id="category"><button id="add">Add</button>
+<ul id="items"></ul><div id="sum"></div>
+<script type="module">
+import { total } from "./logic.js";
+const items = [];
+document.getElementById("add").onclick = () => {
+  items.push({ amount: Number(document.getElementById("amount").value), category: document.getElementById("category").value });
+  const li = document.createElement("li");
+  li.textContent = `${items.at(-1).category}: ${items.at(-1).amount}`;
+  document.getElementById("items").appendChild(li);
+  document.getElementById("sum").textContent = total(items);
+};
+</script>
+</body></html>

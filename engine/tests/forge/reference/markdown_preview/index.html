@@ -1,0 +1,9 @@
+<!doctype html>
+<html><body>
+<textarea id="input"></textarea><div id="preview"></div>
+<script type="module">
+import { render } from "./logic.js";
+const input = document.getElementById("input");
+input.oninput = () => { document.getElementById("preview").innerHTML = render(input.value); };
+</script>
+</body></html>

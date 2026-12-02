@@ -1,0 +1,17 @@
+<!doctype html>
+<html><body>
+<div id="question"></div><div id="options"></div><div id="score"></div>
+<script type="module">
+import { grade } from "./logic.js";
+const qs = [{ text: "2+2?", options: ["3", "4"], answer: "4" }];
+const answers = [];
+const q = qs[0];
+document.getElementById("question").textContent = q.text;
+for (const o of q.options) {
+  const b = document.createElement("button");
+  b.textContent = o;
+  b.onclick = () => { answers[0] = o; const g = grade(qs, answers); document.getElementById("score").textContent = `${g.score}/${g.total}`; };
+  document.getElementById("options").appendChild(b);
+}
+</script>
+</body></html>
