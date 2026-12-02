@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { copyFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
-const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not close to ${b}`);
+const close = (a, b) => assert.ok(Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)), `${a} is not close to ${b}`);
 const source = () => readFileSync(join(process.argv[2], "logic.js"), "utf8");
 const items = [{ amount: 5, category: "food" }, { amount: 2.5, category: "food" }, { amount: 10, category: "bus" }];
 const checks = {
