@@ -34,6 +34,13 @@ def test_every_role_has_a_prompt_with_its_format():
     assert "ISSUE:" in system_prompt("reviewer") and "NO ISSUES" in system_prompt("reviewer")
 
 
+def test_tester_is_told_to_use_plain_python_inputs():
+    # Tests built with np.array share the coder's assumption, so array-only code passed them and failed the
+    # hidden tests, which call with plain lists (kmeans_helper, knn_classifier).
+    p = system_prompt("tester")
+    assert "plain Python" in p and "np.array" in p
+
+
 def test_board_context_truncates():
     b = Board(task="t", plan_text="## Plan\n" + "x" * 500)
     b.files = {f"f{i}.py": "y = 1\n" * 200 for i in range(10)}

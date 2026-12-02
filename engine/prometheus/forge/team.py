@@ -18,6 +18,10 @@ from .roles import (anchor_path, named_files, parse_assignments, parse_issues, p
 from .sandbox import RunCheck, TestReport, check_runs, run_pytest
 
 CONTEXT_CHARS = 12000
+# Repeated at the end of the tester's message: small testers copy the code they are shown (np.array inputs for
+# array-only code), which hides the bug from their own tests while the hidden tests call with plain lists.
+PLAIN_INPUTS = ("Call the functions with plain Python values (lists, dicts, numbers, strings) as the task describes, "
+                "even if the code above uses numpy. Never wrap test inputs in np.array.")
 
 
 @dataclass
@@ -162,7 +166,7 @@ class _Team:
             reply = self.ask(role, "write", f"{self.board.context(CONTEXT_CHARS)}\n\n{want}")
             written = self.write(role, reply)
             self.log(0, role, "write", reply, files=written)
-        reply = self.ask("tester", "tests", f"{self.board.context(CONTEXT_CHARS)}\n\nWrite the tests.")
+        reply = self.ask("tester", "tests", f"{self.board.context(CONTEXT_CHARS)}\n\n{PLAIN_INPUTS}\nWrite the tests.")
         self.log(0, "tester", "write", reply, files=self.write("tester", reply))
         if run_pytest(self.project, self.python).total == 0:
             reply = self.ask("tester", "retry", f"{self.board.context(CONTEXT_CHARS)}\n\npytest found NO tests. Only "

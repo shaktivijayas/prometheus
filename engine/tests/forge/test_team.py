@@ -147,6 +147,23 @@ def test_placeholder_paths_land_in_the_project_root(tmp_path):
     assert (tmp_path / "calc.py").exists() and not (tmp_path / "relative").exists()
 
 
+def test_tester_is_reminded_of_plain_inputs_last(tmp_path):
+    # The system-prompt rule alone was ignored by the 1.5B tester (it copied the array-only code it was shown),
+    # so the reminder is repeated at the end of the message, right before it writes.
+    seen = []
+    base = make_llm()
+
+    def script(system, messages):
+        if role_of(system) == "tester" and kind_of(messages) == "tests":
+            seen.append(messages[-1]["content"])
+        return base.script(system, messages)
+
+    run_team("add two numbers", DEFAULT_PLAN, FakeLLM(script), tmp_path, PY, node=None)
+    assert seen and seen[0].rstrip().endswith("Write the tests.")
+    tail = seen[0][-400:]
+    assert "plain Python" in tail and "np.array" in tail
+
+
 def test_tester_is_asked_again_when_pytest_finds_no_tests(tmp_path):
     jest = "### FILE: tests/test_calc.js\n```js\ndescribe('add', () => {});\n```\n"
     res = run_team("add two numbers", DEFAULT_PLAN, make_llm(extra={("tester", "tests"): jest}), tmp_path, PY,
