@@ -1,14 +1,42 @@
 from fastapi.testclient import TestClient
+
 from app import app
 
 client = TestClient(app)
 
-def test_add_and_filter():
-    r = client.post("/bookmarks", json={"url": "https://a.org", "tags": ["news"]})
-    assert r.status_code == 201 and r.json()["url"] == "https://a.org" and isinstance(r.json()["id"], int)
-    client.post("/bookmarks", json={"url": "https://b.org", "tags": ["fun"]})
-    assert [b["url"] for b in client.get("/bookmarks", params={"tag": "fun"}).json()] == ["https://b.org"]
-    assert len(client.get("/bookmarks").json()) >= 2
 
-def test_rejects_bad_url():
-    assert client.post("/bookmarks", json={"url": "ftp://x", "tags": []}).status_code == 422
+def add(url, tags):
+    return client.post("/bookmarks", json={"url": url, "tags": tags})
+
+
+def test_add_returns_201():
+    assert add("https://a.org", ["news"]).status_code == 201
+
+
+def test_add_returns_the_bookmark():
+    b = add("http://b.org", ["x", "y"]).json()
+    assert b["url"] == "http://b.org" and b["tags"] == ["x", "y"] and isinstance(b["id"], int)
+
+
+def test_list_all():
+    add("https://c.org", [])
+    assert "https://c.org" in [b["url"] for b in client.get("/bookmarks").json()]
+
+
+def test_filter_by_tag():
+    add("https://d.org", ["zzfun"])
+    add("https://e.org", ["zzwork"])
+    assert [b["url"] for b in client.get("/bookmarks", params={"tag": "zzfun"}).json()] == ["https://d.org"]
+
+
+def test_bookmark_with_several_tags_found_by_each():
+    add("https://f.org", ["qq1", "qq2"])
+    assert [b["url"] for b in client.get("/bookmarks", params={"tag": "qq2"}).json()] == ["https://f.org"]
+
+
+def test_rejects_other_scheme():
+    assert add("ftp://x", []).status_code == 422
+
+
+def test_rejects_no_scheme():
+    assert add("example.org", []).status_code == 422
